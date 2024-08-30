@@ -22,27 +22,27 @@ void *LW_virtual;             // used to map physical addresses for the light-we
 volatile int *LEDR_ptr;       // virtual address for the LEDR port
 volatile int *KEY_ptr;        // virtual address for the KEY port
 // TODO 1: Declare a virtual pointer to the HEX displays named HEX3_HEX0_ptr
-volatile int *HEX3_HEX0_ptr;  // virtual address for the HEX3_HEX0 port
+volatile int *HEX3_HEX0_ptr;
 // END TODO 1
-
+static int value = 0;
 irq_handler_t irq_handler(int irq, void *dev_id, struct pt_regs *regs)
 {
-   int value;
+   //int value = 0;
    // Increment the value on the LEDs
-   value = *LEDR_ptr;
+   //value = *LEDR_ptr;
    ++value;
-   *LEDR_ptr = value;
+   //*LEDR_ptr = value;
 
 	printk(KERN_INFO "Interrupt called\n");
 
    // TODO 2: Set the value of the LEDR. This is a value between 0-9 and the last bit always on.
-   *LEDR_ptr = (value & 0xF) | 0x1;    
+   *LEDR_ptr = (value & 0xFF) | 0x200;    // Leftmost LED is always on when value is set on LEDs
    // END TODO 2
 
    // TODO 3: Display the least significant digit (0-9) of the value in the 7-segment display,
    // Hint: make use of the seg7 variable 
-   int lsd = value & 0xF;  // Extract the least significant digit (0-9)
-   *HEX3_HEX0_ptr = seg7[lsd];  // Display the digit on HEX0
+   int least_sig_digit = value % 10;
+   *HEX3_HEX0_ptr = seg7[least_sig_digit];
    // END TODO 3
 
    // Clear the edgecapture register (clears current interrupt)
@@ -67,8 +67,8 @@ static int __init intitialize_pushbutton_handler(void)
 
    // TODO 4: Set the HEX3_HEX0_ptr to the appropriate virtual address, and initialize the display to 0.
    // HINT: This is similar to how we set all other virtual addresses. Look in the address_map_arm.h file.
-   HEX3_HEX0_ptr = LW_virtual + HEX3_HEX0_BASE;  // Map the HEX3_HEX0 physical address
-   *HEX3_HEX0_ptr = seg7[0];  // Initialize the display to 0
+   HEX3_HEX0_ptr = LW_virtual + HEX3_HEX0_BASE; // map the HEX physical address
+   *HEX3_HEX0_ptr = seg7[0];     // initialize HEX display to 0
    // END TODO 4
 
    // register the interrupt handler, and then return
@@ -79,8 +79,8 @@ static int __init intitialize_pushbutton_handler(void)
 static void __exit cleanup_pushbutton_handler(void)
 {
    // TODO 5: Turn off the LEDs and the HEX display
-   *LEDR_ptr = 0x0;          // Turn off all LEDs
-   *HEX3_HEX0_ptr = 0x0;     // Clear the HEX displays
+   *LEDR_ptr = 0x0;        // Turn off the LEDs
+   *HEX3_HEX0_ptr = 0x0;   // Turn off HEX displays
    // END TODO 5
    iounmap (LW_virtual);
    free_irq (KEY_IRQ, (void*) irq_handler); // De-register irq handler

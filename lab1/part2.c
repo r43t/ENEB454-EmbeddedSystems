@@ -17,13 +17,12 @@ void shift_pattern(unsigned int *);
 unsigned LED_pattern;								// initial LED pattern
 
 // TODO 1: Initialize any global variables and/or constants if desired
-#define Delay 100000
+
 // END TODO 1 - Global Variables / Constants
 
 // used to exit the program cleanly
 volatile sig_atomic_t stop;
 void catchSIGINT(int);
-
 /* 
  * This program displays a sweeping red light on LEDR, which moves left and right
 */
@@ -50,8 +49,10 @@ int main(void)
 	LEDR_ptr = (unsigned int *) (LW_virtual + LEDR_BASE);
 
 	// TODO 2: Any initialization for timers and/or LEDs goes here
-	unsigned int binary_value = *LEDR_ptr;
-	unsigned int i;
+	ts.tv_sec = 0;					// initial timer start
+	ts.tv_nsec = 100000000L;	// Timer in nanoseconds
+	unsigned int count = 0x1;		// initial count = 1 (rightmost LED)
+	unsigned int i, direction = 1;	// 1 = right-to-left, -1 = left-to-right
 	// END TODO 2
 
 	// TODO 3: Write the logic for your program. While it is running, you want to shift the LED
@@ -59,27 +60,30 @@ int main(void)
 	// HINT: You can use the nanosleep function to add a delay.
 	// HINT2: You can abstract the changing of the LED with the shift_pattern function signature provided,
 	// but you'll have to write that function
-	while (1) 
+	while (!stop) 
 	{
-		if (binary_value == 0) {
-			binary_value = 0x1;
-			*LEDR_ptr = binary_value;
-		} else if (binary_value & 0x200) {
-			for (i = 0;i < 10;i++) {
-				binary_value >>= 1;
-				*LEDR_ptr = binary_value;
-				usleep(100000);
+		*LEDR_ptr = count;			// update LEDR ptr to new count after each iteration
+		nanosleep(&ts, NULL);		// delay in between LED changes 
+		// updating count based on direction variable
+		if (direction == 1) {		// moving right-to-left
+			count <<= 1;				// shift left
+			if (count > 0x200) {		// if leftmost LED is reached...
+				count = 0x100;			// reset count to rightmost LED
+				direction = -1;		// direction = left-to-rght
 			}
-		} else {
-			binary_value <<= 1;
-			*LEDR_ptr = binary_value;
-			usleep(100000);
+		} else {							// moving left-to-right
+			count >>= 1;				// shift right
+			if (count == 0) {			// if rightmost LED  is reached...
+				count = 0x1;			// reset count to leftmost LED
+				direction = 1;			// direction = right-to-left
+			}
 		}
 	}
 	// END TODO 3
 	
 	// TODO 5: Add the behavior that you want when the program is no longer running 
-	
+	*LEDR_ptr = 0;
+	printf("\nProgram Terminated.\n");
 	// END TODO 5
 	unmap_physical (LW_virtual, LW_BRIDGE_SPAN);	// release the physical-memory mapping
 	close_physical (fd);	// close /dev/mem
