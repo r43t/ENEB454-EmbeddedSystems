@@ -4,7 +4,7 @@
 #include <fcntl.h>
 #include <time.h>
 #include <sys/mman.h>
-#include "../address_map_arm.h"
+#include "address_map_arm.h"
 
 /* Prototypes for functions used to access physical memory addresses */
 int open_physical (int);
@@ -17,7 +17,7 @@ void shift_pattern(unsigned int *);
 unsigned LED_pattern;								// initial LED pattern
 
 // TODO 1: Initialize any global variables and/or constants if desired
-
+#define Delay 100000
 // END TODO 1 - Global Variables / Constants
 
 // used to exit the program cleanly
@@ -50,7 +50,8 @@ int main(void)
 	LEDR_ptr = (unsigned int *) (LW_virtual + LEDR_BASE);
 
 	// TODO 2: Any initialization for timers and/or LEDs goes here
-	
+	unsigned int binary_value = *LEDR_ptr;
+	unsigned int i;
 	// END TODO 2
 
 	// TODO 3: Write the logic for your program. While it is running, you want to shift the LED
@@ -58,8 +59,23 @@ int main(void)
 	// HINT: You can use the nanosleep function to add a delay.
 	// HINT2: You can abstract the changing of the LED with the shift_pattern function signature provided,
 	// but you'll have to write that function
-	
-
+	while (1) 
+	{
+		if (binary_value == 0) {
+			binary_value = 0x1;
+			*LEDR_ptr = binary_value;
+		} else if (binary_value & 0x200) {
+			for (i = 0;i < 10;i++) {
+				binary_value >>= 1;
+				*LEDR_ptr = binary_value;
+				usleep(100000);
+			}
+		} else {
+			binary_value <<= 1;
+			*LEDR_ptr = binary_value;
+			usleep(100000);
+		}
+	}
 	// END TODO 3
 	
 	// TODO 5: Add the behavior that you want when the program is no longer running 
@@ -80,7 +96,7 @@ void catchSIGINT(int signum)
 void shift_pattern(unsigned *LED_pattern)
 {
 	// TODO 4 - Write the contents of the function for shifting the LED pattern
-
+	
 	// END TODO 4
 }
 
