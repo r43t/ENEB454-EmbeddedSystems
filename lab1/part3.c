@@ -27,11 +27,17 @@ volatile int *HEX3_HEX0_ptr;
 static int value = 0;
 irq_handler_t irq_handler(int irq, void *dev_id, struct pt_regs *regs)
 {
-   //int value = 0;
+   //int value = 0;  // not needed causing the HEX to jump from 0 to 3
    // Increment the value on the LEDs
-   //value = *LEDR_ptr;
-   ++value;
-   //*LEDR_ptr = value;
+   //value = *LEDR_ptr;    // not needed
+   //++value;              // not needed
+   if ((value & 0xFF) >= 9) {   // checks if '1000001001' is reached = 9
+      value = 0;           // sets value back to '1000000000' = 0
+   } else {
+      value++;             // increments
+   }
+
+   *LEDR_ptr = value;      // sets LEDs to updated value
 
 	printk(KERN_INFO "Interrupt called\n");
 

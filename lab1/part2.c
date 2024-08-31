@@ -52,7 +52,7 @@ int main(void)
 	ts.tv_sec = 0;					// initial timer start
 	ts.tv_nsec = 100000000L;	// Timer in nanoseconds
 	unsigned int count = 0x1;		// initial count = 1 (rightmost LED)
-	unsigned int i, direction = 1;	// 1 = right-to-left, -1 = left-to-right
+	unsigned int direction = 1;	// 1 = right-to-left, -1 = left-to-right
 	// END TODO 2
 
 	// TODO 3: Write the logic for your program. While it is running, you want to shift the LED
