@@ -28,7 +28,16 @@ int time = 0;						// stopwatch time
 int runtime = 1;					// stopwatch control
 
 // TODO 1: Set the digits 0-9 in the seg7 array
-char seg7[10] =	{};
+char seg7[10] =	{0b00111111,	// 0
+						0b00000110,		// 1
+						0b01011011,		// 2
+						0b01001111,		// 3
+						0b01100110,		// 4
+						0b01101101,		// 5
+						0b01111101,		// 6
+						0b00000111,		// 7
+						0b01111111,		// 8
+						0b01100111};	// 9
 // END TODO 1
 
 /* The KEY port interrupt handler. */

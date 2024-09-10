@@ -1,6 +1,7 @@
 {
    "files.associations": {
       "time.h": "c",
-      "address_map_arm.h": "c"
+      "address_map_arm.h": "c",
+      "signal.h": "c"
    }
 }

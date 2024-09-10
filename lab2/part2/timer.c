@@ -3,8 +3,8 @@
 #include <linux/init.h>
 #include <linux/interrupt.h>
 #include <asm/io.h>
-#include "../address_map_arm.h"
-#include "../interrupt_ID.h"
+#include "address_map_arm.h"
+#include "interrupt_ID.h"
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Intel FPGA University Program");
@@ -21,7 +21,16 @@ int time = 0;						// stop watch time
 /* seven segment display codes for decimal digits */
 
 // TODO 1: Set the digits 0-9 in the seg7 array
-char seg7[10] =	{};
+char seg7[10] = {0b00111111,  // 0
+                 0b00000110,  // 1
+                 0b01011011,  // 2
+                 0b01001111,  // 3
+                 0b01100110,  // 4
+                 0b01101101,  // 5
+                 0b01111101,  // 6
+                 0b00000111,  // 7
+                 0b01111111,  // 8
+                 0b01101111}; // 9
 // END TODO 1
 
 /* The FPGA timer interrupt handler. It increments the time and then displays it */
@@ -35,7 +44,9 @@ irq_handler_t irq_handler(int irq, void *dev_id, struct pt_regs *regs)
 	// TODO 2: Check if you have reached the max amount of time
 	// and if so roll back to 0 (that is 59:59:99).
 	// HINT: time is in hundredths of a second.
-
+	if (time >= 360000) {		// 59:59:99 = 
+   	time = 0;  // Reset to 0 after reaching max time (59:59.99)
+	}
 	// END TODO 2
 
 	// TODO 3: Set the approriate seven segment display character
@@ -46,28 +57,28 @@ irq_handler_t irq_handler(int irq, void *dev_id, struct pt_regs *regs)
 	min = time / 6000;										// time is in hundredths of a second
 	
 	// most significant minute digit
-	*HEX5_HEX4_ptr = 0b0011111111;
+	*HEX5_HEX4_ptr = seg7[min / 10] << 8;	// 0b0011111111;
 
 	// least significant minute digit
-	*HEX5_HEX4_ptr |= 0b0011111111;
+	*HEX5_HEX4_ptr |= seg7[min % 10];		// 0b0011111111;
 
 	// hundredths = seconds x 100
 	hundredths = time % 6000;	
 	sec = hundredths / 100;
 
 	// most sig seconds digit
-	*HEX3_HEX0_ptr = 0b0011111111;
+	*HEX3_HEX0_ptr = seg7[sec / 10] << 8;	// 0b0011111111;
 
 	// least sig seconds digit
-	*HEX3_HEX0_ptr |= 0b0011111111;
+	*HEX3_HEX0_ptr |= seg7[sec % 10];		// 0b0011111111;
 
 	hundredths = hundredths % 100;
 
 	// most sig hundredths digit
-	*HEX3_HEX0_ptr |= 0b0011111111;	
+	*HEX3_HEX0_ptr |= seg7[hundredths / 10] << 24; // 0b0011111111;	
 
 	// least sig hundredths digit
-	*HEX3_HEX0_ptr |= 0b0011111111;
+	*HEX3_HEX0_ptr |= seg7[hundredths % 10] << 16; // 0b0011111111;
 	
 	// END TODO 3
 

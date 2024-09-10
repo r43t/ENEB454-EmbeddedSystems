@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 #include <signal.h>
 #include <fcntl.h>
@@ -24,7 +25,7 @@ int main(void)
 	volatile unsigned int * HEX3_HEX0_ptr;
 	volatile unsigned int * HEX5_HEX4_ptr;
 	volatile unsigned int * KEY_ptr;
-	int fd = -1;				// used to open /dev/mem for access to physical addresses
+	int length, fd = -1;				// used to open /dev/mem for access to physical addresses
 	void *LW_virtual;			// used to map physical addresses for the light-weight bridge
 	struct timespec ts;
 	time_t start_time;
@@ -56,37 +57,31 @@ int main(void)
 	int i;
 	while (!stop)						
 	{
-		for (i = 0;i < length;i++) 
-		{
-			message[i]
-		}
 		/* display scrolling message */
 		// TODO 2: Change the lines below to properly show the message
-		
-		// HINT 1: Try different segment values at different parts of
-		// the pointers to understand which segment is where in memory.
-		
-		// HINT 2: Take advantage of the display_char functiont to map
-		// ascii characters to their 7-segment code display equivalent.
-		while (*pmessage != NULL)
-		{
-			*HEX5_HEX4_ptr =  display_char(*pmessage);
-			*HEX5_HEX4_ptr |= display_char(*pmessage);
-			*HEX3_HEX0_ptr =  display_char(*pmessage);
-			*HEX3_HEX0_ptr |= display_char(*pmessage);
-			*HEX3_HEX0_ptr |= display_char(*pmessage);
-			*HEX3_HEX0_ptr |= display_char(*pmessage);
+		// TODO 2: Change the lines below to properly show the message
+
+		for (i = 0; i < 6; i++) {
+    		if (i < 2) {
+        // Display first two characters in HEX5_HEX4
+      	*HEX5_HEX4_ptr &= ~(0xFF << (8 * i)); // Clear the current display position
+      	*HEX5_HEX4_ptr |= display_char(*(pmessage + i)) << (8 * i); // Display the character
+   		} else {
+        // Display next four characters in HEX3_HEX0
+      	*HEX3_HEX0_ptr &= ~(0xFF << (8 * (i - 2))); // Clear the current display position
+      	*HEX3_HEX0_ptr |= display_char(*(pmessage + i)) << (8 * (i - 2)); // Display the character
+   		}
 		}
 		// END TODO 2
 
 		// TODO 3: Make sure the message wraps around
 		// check when message has "wrapped around"
 
-		if ()			// check when message has "wrapped around"
+		if () {		// check when message has "wrapped around"
 			//...
-		else
+		} else {
 			//...
-
+		}
 		// END TODO 3
 
 		// TODO 4: Make sure to handle the reset button
@@ -121,6 +116,7 @@ char display_char(char c)
 	char seg7_code;
 	switch (c)
 	{
+		case ' ': seg7_code = 0b0000000000;
 		case 'i': seg7_code = 0b0000010000;
 		case 'n': seg7_code = 0b0001010100;
 		case 't': seg7_code = 0b0001111000;
@@ -132,8 +128,7 @@ char display_char(char c)
 		case 'F': seg7_code = 0b0001110001;
 		case 'P': seg7_code = 0b0001110011;
 		case 'G': seg7_code = 0b0001111101;
-		case 'A': seg7_code = 0b0001110111;
-		case ' ': seg7_code = 0b0000000000;	
+		case 'A': seg7_code = 0b0001110111;	
 		default: seg7_code = 0b0011111111;
 	}
 	// END TODO 6
