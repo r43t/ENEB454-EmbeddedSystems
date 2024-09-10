@@ -2,6 +2,7 @@
    "files.associations": {
       "time.h": "c",
       "address_map_arm.h": "c",
-      "signal.h": "c"
+      "signal.h": "c",
+      "interrupt_id.h": "c"
    }
 }

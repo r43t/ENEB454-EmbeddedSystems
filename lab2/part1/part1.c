@@ -62,41 +62,51 @@ int main(void)
 		// TODO 2: Change the lines below to properly show the message
 
 		for (i = 0; i < 6; i++) {
+    		int index = (pmessage - message + i) % length;
+
     		if (i < 2) {
-        // Display first two characters in HEX5_HEX4
-      	*HEX5_HEX4_ptr &= ~(0xFF << (8 * i)); // Clear the current display position
-      	*HEX5_HEX4_ptr |= display_char(*(pmessage + i)) << (8 * i); // Display the character
-   		} else {
-        // Display next four characters in HEX3_HEX0
-      	*HEX3_HEX0_ptr &= ~(0xFF << (8 * (i - 2))); // Clear the current display position
-      	*HEX3_HEX0_ptr |= display_char(*(pmessage + i)) << (8 * (i - 2)); // Display the character
-   		}
+        		// Display first two characters in HEX5_HEX4
+        		*HEX5_HEX4_ptr &= ~(0xFF << (8 * (1 - i)));  // Clear the current display position
+        		*HEX5_HEX4_ptr |= display_char(message[index]) << (8 * (1 - i));  // Display the character
+    		} else {
+        		// Display next four characters in HEX3_HEX0
+        		*HEX3_HEX0_ptr &= ~(0xFF << (8 * (5 - i)));  // Clear the current display position
+        		*HEX3_HEX0_ptr |= display_char(message[index]) << (8 * (5 - i));  // Display the character
+    		}
 		}
+
 		// END TODO 2
 
 		// TODO 3: Make sure the message wraps around
 		// check when message has "wrapped around"
 
-		if () {		// check when message has "wrapped around"
-			//...
+		if (pmessage - message >= length - 1) {		// check when message has "wrapped around"
+			pmessage = message;
 		} else {
-			//...
+			pmessage++;
 		}
 		// END TODO 3
 
 		// TODO 4: Make sure to handle the reset button
 		// HINT: Don't forget to clear the key after
 		// check for KEY press
-
+		if ((*KEY_ptr & 0x1) != 0) {  // check if KEY0 (reset) is pressed
+    		pmessage = message;       // reset the scrolling to the start
+    		*KEY_ptr = 0xF;           // clear the key press
+		}
 		// END TODO 4
 
 		/* wait for timer */
 		nanosleep (&ts, NULL);
-		if (time (NULL) - start_time > 12) stop = 1;
+		
+		if (time (NULL) - start_time > 12) { 
+			stop = 1;		// stops loop after 12 seconds
+		}
 	}
 
 	// TODO 5: Clear the display 
-
+	*HEX3_HEX0_ptr = 0;	// clear hex3-hex0 displays
+	*HEX5_HEX4_ptr = 0;	// clear hex5-hex4 displays
 	// END TODO 5
 	unmap_physical (LW_virtual, LW_BRIDGE_SPAN);	// release the physical-memory mapping
 	close_physical (fd);	// close /dev/mem
@@ -116,20 +126,20 @@ char display_char(char c)
 	char seg7_code;
 	switch (c)
 	{
-		case ' ': seg7_code = 0b0000000000;
-		case 'i': seg7_code = 0b0000010000;
-		case 'n': seg7_code = 0b0001010100;
-		case 't': seg7_code = 0b0001111000;
-		case 'e': seg7_code = 0b0001111100;
-		case 'l': seg7_code = 0b0000111000;
-		case 'S': seg7_code = 0b0001101101;
-		case 'o': seg7_code = 0b0001011100;
-		case 'C': seg7_code = 0b0000111001;
-		case 'F': seg7_code = 0b0001110001;
-		case 'P': seg7_code = 0b0001110011;
-		case 'G': seg7_code = 0b0001111101;
-		case 'A': seg7_code = 0b0001110111;	
-		default: seg7_code = 0b0011111111;
+		case ' ': seg7_code = 0b00000000; break;
+		case 'i': seg7_code = 0b00000100; break;
+		case 'n': seg7_code = 0b01010100; break;
+		case 't': seg7_code = 0b01111000; break;
+		case 'e': seg7_code = 0b01111001; break;
+		case 'l': seg7_code = 0b00111000; break;
+		case 'S': seg7_code = 0b01101101; break;
+		case 'o': seg7_code = 0b01011100; break;
+		case 'C': seg7_code = 0b00111001; break;
+		case 'F': seg7_code = 0b01110001; break;
+		case 'P': seg7_code = 0b01110011; break;
+		case 'G': seg7_code = 0b01111101; break;
+		case 'A': seg7_code = 0b01110111; break;	
+		default: seg7_code = 0b011111111; break;
 	}
 	// END TODO 6
 	return seg7_code;

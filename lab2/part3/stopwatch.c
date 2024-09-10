@@ -3,8 +3,8 @@
 #include <linux/init.h>
 #include <linux/interrupt.h>
 #include <asm/io.h>
-#include "../address_map_arm.h"
-#include "../interrupt_ID.h"
+#include "address_map_arm.h"
+#include "interrupt_ID.h"
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Intel FPGA University Program");
@@ -26,6 +26,7 @@ volatile int * HEX3_HEX0_ptr; // virtual pointer to HEX displays
 volatile int * HEX5_HEX4_ptr; // virtual pointer to HEX displays
 int time = 0;						// stopwatch time
 int runtime = 1;					// stopwatch control
+
 
 // TODO 1: Set the digits 0-9 in the seg7 array
 char seg7[10] =	{0b00111111,	// 0
@@ -64,18 +65,18 @@ irq_handler_t irq_handler_KEY(int irq, void *dev_id, struct pt_regs *regs)
 	if (edgecapture & 0x1) {
 		runtime ^= 1;
 	} else if (edgecapture & 0x2) {
-		DD = TODO_VAL;
+		DD = switches % 100;
 	} else if (edgecapture & 0x4) {
-		SS = TODO_VAL;
+		SS = switches % 60;
 	} else {
-		MM = TODO_VAL;
+		MM = switches % 60;
 	}
 
 	// END TODO 2
 
 	// TODO 3: Compute the current time
 	// Hint: It should be in 100th of a second
-	time = TODO_VAL
+	time = (MM * 6000) + (SS * 100) + DD;
 
 	// END TODO 3
 
@@ -85,6 +86,7 @@ irq_handler_t irq_handler_KEY(int irq, void *dev_id, struct pt_regs *regs)
 irq_handler_t irq_handler_timer(int irq, void *dev_id, struct pt_regs *regs)
 {
 	int hundredths, min, sec;
+	int MM, SS, DD; // Declaring MM, SS, and DD 
    // Clear the timer control register (clears current interrupt)
 	*(timer0_ptr) = 0; 										// clear the interrupt
    
@@ -94,30 +96,35 @@ irq_handler_t irq_handler_timer(int irq, void *dev_id, struct pt_regs *regs)
 	// TODO 4: Set the appropriate 7-segment displays to reflect the
 	// current time in the stopwatch.
 	// HINT: This should be similar to part 2 of the lab.
+	
+	MM = time / 6000;			// MM = minutes (time is in hundredths of a second)
+	DD = time % 6000;			// DD = seconds x 100
+	SS = DD / 100;				// SS = seconds
+	DD = DD % 100;				// DD = hundredths of a second
 
 	// most significant min. digit
-	*HEX5_HEX4_ptr = TODO_VAL;
+	*HEX5_HEX4_ptr = seg7[MM / 10] << 8;
 
 	// least significant min. digit
-	*HEX5_HEX4_ptr |= TODO_VAL;
+	*HEX5_HEX4_ptr |= seg7[MM % 10];
 
 	// hundredths = seconds x 100
 	hundredths = time % 6000; 
 	sec = hundredths / 100;
 
 	// most sig seconds digit	
-	*HEX3_HEX0_ptr = TODO_VAL;
+	*HEX3_HEX0_ptr = seg7[SS / 10] << 24;
 
 	// least sig seconds digit
-	*HEX3_HEX0_ptr |= TODO_VAL;
+	*HEX3_HEX0_ptr |= seg7[SS % 10] << 16;
 
 	hundredths = hundredths % 100;
 
 	// most sig hundredths digit
-	*HEX3_HEX0_ptr |= TODO_VAL;
+	*HEX3_HEX0_ptr |= seg7[DD / 10] << 8;
 
 	// least sig hundredths digit
-	*HEX3_HEX0_ptr |= TODO_VAL;
+	*HEX3_HEX0_ptr |= seg7[DD % 10];
 
 	// END TODO 4
 
@@ -147,7 +154,7 @@ static int __init initialize_handlers(void)
 	
 	// TODO 5: Set the initial time (59:59:99)
 
-	time = TODO_VAL;
+	time = (59*6000) + (59*100) + 99;
 
 	// END TODO 5
 

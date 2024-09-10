@@ -7,8 +7,8 @@
 #define	FPGA_IRQ5	 						77
 #define	AUDIO_IRQ							78
 #define	PS2_IRQ		 						79
-#define	JTAG_IRQ		 					80
-#define	IrDA_IRQ		 					81
+#define	JTAG_IRQ		 					   80
+#define	IrDA_IRQ		 					   81
 #define	FPGA_IRQ10							82
 #define	JP1_IRQ								83
 #define	JP2_IRQ								84
