@@ -201,7 +201,29 @@ static ssize_t KEY_device_read(struct file *filp, char *buffer, size_t length, l
 static ssize_t KEY_device_write(struct file *filp, const char *buffer, size_t length, 
 	loff_t *offset)
 {
+	char key_string[KEY_SIZE + 1];
+	size_t bytes;
 
+	if (length > KEY_SIZE) {
+		bytes = KEY_SIZE;
+	} else {
+		bytes = length;
+	}
+	if (copy_from_user(key_string, buffer, bytes) != 0) {
+      printk(KERN_ERR "/dev/%s: copy_from_user unsuccessful\n", KEY_DEV);
+      return -EFAULT; // Return error
+   }
+	key_string[bytes] = '\0';
+
+	if(strcmp(key_string, "--") == 0) {
+		printk(KERN_INFO "/dev/%s: Usage command '--' received\n", KEY_DEV);
+	} else {
+      printk(KERN_ERR "/dev/%s: Invalid command, only '--' is supported\n", KEY_DEV);
+      return -EINVAL; // Invalid argument error
+   }
+
+   *offset += bytes; // Keep track of how much was copied
+   return bytes;     // Return the number of bytes written
 }
 // END TODO 6 
 
@@ -263,5 +285,7 @@ static ssize_t SW_device_write(struct file *filp, const char *buffer, size_t len
 
 MODULE_LICENSE("GPL");
 // TODO 7: Initialize and stop the drivers
+module_init(init_drivers);
 
+module_exit(stop_drivers);	// stops the drivers
 // END TODO 7
