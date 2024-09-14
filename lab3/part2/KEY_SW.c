@@ -126,7 +126,7 @@ static int __init init_drivers(void)
 	// Add the class to the kernel
 	SW_class = class_create (THIS_MODULE, SW_DEV);
 	device_create (SW_class, NULL, SW_dev_no, NULL, SW_DEV );
-	printk (KERN_INFO "KEY driver added\n");
+	printk (KERN_INFO "SW driver added\n");
 	//END TODO 4
 	/* END of code to make a character device driver */
 
@@ -176,30 +176,30 @@ static int KEY_device_release(struct inode *inode, struct file *file)
  * *offset = KEY_BYTES, nothing is copied back to the user and 0 (EOF) is returned. */
 static ssize_t KEY_device_read(struct file *filp, char *buffer, size_t length, loff_t *offset)
 {
-	char SW_string[SW_SIZE + 1];	// extra byte is for a NULL terminator
+	int key_data;
+	char message[KEY_BYTES + 1];  // extra byte for NULL terminator
 	size_t bytes;
-	bytes = length;
 
-	if (bytes > SW_SIZE)	// can copy all at once, or not?
-		bytes = SW_SIZE;
-	if (copy_from_user (SW_string, buffer, bytes) != 0)
-		sprintf (KERN_ERR "/dev/%s: copy_from_user unsuccessful\n", SW_DEV);
-	SW_string[bytes] = '\0';	// NULL terminate
-	*offset += bytes;	// keep track of how much was copied
+	if (*offset == 0) {
+		key_data = *(KEY_ptr + 0x3);  // Read the Edgecapture register
+		sprintf(message, "%X\n", key_data & 0xF);  // Get the lower 4 bits
 
-	if (SW_string[0] == '-')
-	{
-		printk (KERN_ERR "Intel FPGA sample device driver\n");
-		printk (KERN_ERR "Returns: HHH, where 0 <= H <= F\n");
+		bytes = strlen(message);
+		if (copy_to_user(buffer, message, bytes) != 0) {
+			printk(KERN_ERR "/dev/%s: copy_to_user unsuccessful\n", KEY_DEV);
+			return -EFAULT;  // Return error if copy fails
+		}
+		*offset += bytes;  // Update offset
+		return bytes;
+	} else {
+		return 0;  // EOF
 	}
-	return length;
 }
 // END TODO 5
 
 //TODO 6: Write to the KEY driver
 /* Called when a process writes to the KEY driver. Only the -- usage command is supported */
-static ssize_t KEY_device_write(struct file *filp, const char *buffer, size_t length, 
-	loff_t *offset)
+static ssize_t KEY_device_write(struct file *filp, const char *buffer, size_t length, loff_t *offset)
 {
 	char key_string[KEY_SIZE + 1];
 	size_t bytes;
@@ -211,19 +211,19 @@ static ssize_t KEY_device_write(struct file *filp, const char *buffer, size_t le
 	}
 	if (copy_from_user(key_string, buffer, bytes) != 0) {
       printk(KERN_ERR "/dev/%s: copy_from_user unsuccessful\n", KEY_DEV);
-      return -EFAULT; // Return error
+      return -EFAULT; // Return error if copy failed
    }
-	key_string[bytes] = '\0';
+	key_string[bytes] = '\0'; // Ensure null termination
 
+	// Check for valid usage command
 	if(strcmp(key_string, "--") == 0) {
 		printk(KERN_INFO "/dev/%s: Usage command '--' received\n", KEY_DEV);
 	} else {
       printk(KERN_ERR "/dev/%s: Invalid command, only '--' is supported\n", KEY_DEV);
-      return -EINVAL; // Invalid argument error
+      return -EINVAL; // Invalid argument error for unsupported command
    }
 
-   *offset += bytes; // Keep track of how much was copied
-   return bytes;     // Return the number of bytes written
+   return bytes; // Return number of bytes written
 }
 // END TODO 6 
 
