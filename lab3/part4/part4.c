@@ -10,10 +10,10 @@
 #include "interrupt_ID.h"
 
 /* Device files for KEY, SW, LEDR, and HEX */
-#define KEY_DEV "/dev/IntelFPGAUP/KEY"
-#define SW_DEV "/dev/IntelFPGAUP/SW"
-#define LEDR_DEV "/dev/IntelFPGAUP/LEDR"
-#define HEX_DEV "/dev/IntelFPGAUP/HEX"
+#define KEY_DEV "KEY"
+#define SW_DEV "SW"
+#define LEDR_DEV "LEDR"
+#define HEX_DEV "HEX"
 #define SUCCESS 0
 #define KEY_BYTES 2
 #define SW_BYTES 4

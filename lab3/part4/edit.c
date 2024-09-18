@@ -1,71 +1,82 @@
-#include <linux/module.h>
-#include <linux/kernel.h>
-#include <linux/fs.h>
-#include <linux/cdev.h>
-#include <linux/device.h>
-#include <asm/io.h>
-#include <asm/uaccess.h>
-#include <linux/interrupt.h>
-#include "address_map_arm.h"
-#include "interrupt_ID.h"
+#include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <string.h>
+#include <signal.h>
+#include <errno.h>
 
-char seg7[10] = {0b00111111, 0b00000110, 0b01011011, 0b01001111, 0b01100110, 0b01101101, 0b01111101, 0b00000111, 0b01111111, 0b01100111};
+#define HEX_BASE 10  // Hex display base
 
-static int total_sum = 0;  // Running sum of the switch values
-
-void *LW_virtual;
-volatile int *LEDR_ptr, *HEX3_HEX0_ptr, *HEX5_HEX4_ptr, *SW_ptr;
-volatile int *KEY_ptr;
-
-irq_handler_t irq_handler(int irq, void *dev_id, struct pt_regs *regs) {
-    int switch_value = *SW_ptr & 0x3FF;  // Read SW switches (10 bits)
-    total_sum += switch_value;  // Add the switch value to the running sum
-
-    // Update the LEDR with the current switch value
-    *LEDR_ptr = switch_value;
-
-    // Convert total_sum to BCD for HEX display (up to 6 digits)
-    unsigned d5, d4, d3, d2, d1, d0;
-    d5 = (total_sum / 100000) % 10;
-    d4 = (total_sum / 10000) % 10;
-    d3 = (total_sum / 1000) % 10;
-    d2 = (total_sum / 100) % 10;
-    d1 = (total_sum / 10) % 10;
-    d0 = total_sum % 10;
-
-    // Update HEX displays
-    *HEX5_HEX4_ptr = (seg7[d5] << 8) | seg7[d4];  // HEX5 and HEX4
-    *HEX3_HEX0_ptr = (seg7[d3] << 24) | (seg7[d2] << 16) | (seg7[d1] << 8) | seg7[d0];  // HEX3-HEX0
-
-    return (irq_handler_t) IRQ_HANDLED;
+volatile sig_atomic_t stop;
+void catchSIGINT(int signum) {
+    stop = 1;
 }
 
-static int __init init_driver(void) {
-    // Mapping and initialization (similar to Code 1)
-    LW_virtual = ioremap_nocache(LW_BRIDGE_BASE, LW_BRIDGE_SPAN);
-    LEDR_ptr = (volatile int *)(LW_virtual + LEDR_BASE);
-    HEX3_HEX0_ptr = (volatile int *)(LW_virtual + HEX3_HEX0_BASE);
-    HEX5_HEX4_ptr = (volatile int *)(LW_virtual + HEX5_HEX4_BASE);
-    SW_ptr = (volatile int *)(LW_virtual + SW_BASE);
-    KEY_ptr = (volatile int *)(LW_virtual + KEY_BASE);
+int main() {
+    int sw_fd, key_fd, ledr_fd, hex_fd, chardev_fd;
+    unsigned int switch_value, key_value, sum = 0;
+    char sw_buffer[4], key_buffer[4], hex_buffer[8];
+    
+    // Signal handling for clean exit
+    signal(SIGINT, catchSIGINT);
 
-    // Clear displays
-    *LEDR_ptr = 0;
-    *HEX3_HEX0_ptr = 0;
-    *HEX5_HEX4_ptr = 0;
+    // Open device files
+    // Open the character device driver for read/write
+    if ((sw_fd = open("/dev/SW", O_RDWR)) == -1) {
+		printf("Error opening /dev/SW: %s\n", strerror(errno));
+		return -1;
+	}
+    if ((key_fd = open("/dev/KEY", O_RDWR)) == -1) {
+		printf("Error opening /dev/KEY: %s\n", strerror(errno));
+		return -1;
+	}
+    if ((chardev_fd = open("/dev/chardev", O_RDWR)) == -1) {
+		printf("Error opening /dev/chardev: %s\n", strerror(errno));
+		return -1;
+	}
+    if ((ledr_fd = open("/dev/LEDR", O_RDWR)) == -1) {
+		printf("Error opening /dev/LEDR: %s\n", strerror(errno));
+		return -1;
+	}
+    if ((hex_fd = open("/dev/HEX", O_RDWR)) == -1) {
+		printf("Error opening /dev/HEX: %s\n", strerror(errno));
+		return -1;
+	}
+    if (sw_fd < 0 || key_fd < 0 || ledr_fd < 0 || hex_fd < 0) {
+        printf("Error opening device files: %s\n", strerror(errno));
+        return -1;
+    }
 
-    // Request IRQ for KEY
-    request_irq(KEY_IRQ, (irq_handler_t) irq_handler, IRQF_SHARED, "key_irq_handler", (void *)(irq_handler));
+    while (!stop) {
+        // Read KEY press
+        lseek(key_fd, 0, SEEK_SET);
+        if (read(key_fd, key_buffer, 4) > 0) {
+            key_value = atoi(key_buffer);
+            if (key_value == 1) {  // Only proceed on a key press
+                // Read switch values
+                lseek(sw_fd, 0, SEEK_SET);
+                read(sw_fd, sw_buffer, 4);
+                switch_value = atoi(sw_buffer);
+
+                // Write to LEDR
+                write(ledr_fd, sw_buffer, strlen(sw_buffer));
+
+                // Update sum and display on HEX
+                sum += switch_value;
+                snprintf(hex_buffer, sizeof(hex_buffer), "%06X", sum);
+                write(hex_fd, hex_buffer, strlen(hex_buffer));
+
+                // Delay to avoid bouncing
+                usleep(300000);
+            }
+        }
+    }
+
+    // Close device files
+    close(sw_fd);
+    close(key_fd);
+    close(ledr_fd);
+    close(hex_fd);
 
     return 0;
 }
-
-static void __exit stop_driver(void) {
-    // Cleanup (similar to Code 1)
-    free_irq(KEY_IRQ, (void *)(irq_handler));
-    iounmap(LW_virtual);
-}
-
-MODULE_LICENSE("GPL");
-module_init(init_driver);
-module_exit(stop_driver);
