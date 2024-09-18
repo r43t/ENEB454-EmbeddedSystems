@@ -1,0 +1,7 @@
+To run the file KEY_SW.c using the Makefile:
+
+1. Enter 'make' in the terminal
+2. Enter 'ls' to make sure the 'KEY_SW.ko' was created in the directory you are in
+3. Enter 'insmod KEY_SW.ko' to implement the module and begin testing
+
+use commands like 'cat /dev/KEY' and 'cat /dev/SW' to test if the folders provide correct values for the switches.

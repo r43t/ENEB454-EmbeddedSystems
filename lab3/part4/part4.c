@@ -10,10 +10,10 @@
 #include "interrupt_ID.h"
 
 /* Device files for KEY, SW, LEDR, and HEX */
-#define KEY_DEV "KEY"
-#define SW_DEV "SW"
-#define LEDR_DEV "LEDR"
-#define HEX_DEV "HEX"
+#define KEY_DEV "/dev/IntelFPGAUP/KEY"
+#define SW_DEV "/dev/IntelFPGAUP/SW"
+#define LEDR_DEV "/dev/IntelFPGAUP/LEDR"
+#define HEX_DEV "/dev/IntelFPGAUP/HEX"
 #define SUCCESS 0
 #define KEY_BYTES 2
 #define SW_BYTES 4
@@ -58,7 +58,7 @@ volatile int *HEX5_HEX4_ptr;
 
 /* Accumulation variable */
 static int accumulated_value = 0;
-
+static int total_sum = 0;
 /* Function prototypes */
 static int __init init_driver(void);
 static void __exit stop_driver(void);

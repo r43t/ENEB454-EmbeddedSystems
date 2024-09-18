@@ -1,0 +1,7 @@
+To run the file LEDR_HEX.c using the Makefile:
+
+1. Enter 'make' in the terminal
+2. Enter 'ls' to make sure the 'LEDR_HEX.ko' was created in the directory you are in
+3. Enter 'insmod LEDR_HEX.ko' to implement the module and begin testing
+
+use commands like 'echo 3FF > /dev/LEDR' and 'echo 101 > /dev/HEX' to test if the board will show the corresponding outputs on the LEDs and HEX displays respectively.
