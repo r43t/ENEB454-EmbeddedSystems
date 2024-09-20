@@ -3,6 +3,7 @@
       "time.h": "c",
       "address_map_arm.h": "c",
       "signal.h": "c",
-      "interrupt_id.h": "c"
+      "interrupt_id.h": "c",
+      "fcntl.h": "c"
    }
 }
