@@ -4,6 +4,7 @@
       "address_map_arm.h": "c",
       "signal.h": "c",
       "interrupt_id.h": "c",
-      "fcntl.h": "c"
+      "fcntl.h": "c",
+      "string.h": "c"
    }
 }
