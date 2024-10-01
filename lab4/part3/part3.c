@@ -12,7 +12,7 @@ int read_device(const char *device) {
         return -1;
     }
 
-    char dev_value[4];  // Adjust size as needed
+    char dev_value[4];  // SW state ranges from 0 to 3FF
     if (read(fd, dev_value, sizeof(dev_value)) < 0) {
         perror("Failed to read device");
         close(fd);
@@ -21,8 +21,8 @@ int read_device(const char *device) {
 
     close(fd);
 
-    // Convert string (representing the switch state) to integer
-    int value = atoi(dev_value);
+    // Convert hexadecimal string from SW file to integer
+    int value = strtol(dev_value, NULL, 16);
     return value;
 }
 
