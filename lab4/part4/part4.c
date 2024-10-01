@@ -27,7 +27,7 @@ int main() {
    printf("Set stopwatch if desired. Press KEY0 to start.\n");
 
    // Let the user set the stopwatch time using switches and keys
-   // (code from Part III will handle this part)
+   // Part III code will handle user input here
 
    // Start the game when KEY0 is pressed
    while (1) {

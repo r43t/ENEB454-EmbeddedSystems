@@ -4,10 +4,6 @@
 #include <unistd.h>
 #include <string.h>
 
-#define KEY_DEVICE "/dev/KEY"
-#define SW_DEVICE "/dev/SW"
-#define STOPWATCH_DEVICE "/dev/stopwatch"
-
 // Function to read from a device file and return its integer value
 int read_device(const char *device) {
     int fd = open(device, O_RDONLY);
@@ -16,8 +12,8 @@ int read_device(const char *device) {
         return -1;
     }
 
-    char value_str[4];  // Adjust size as needed
-    if (read(fd, value_str, sizeof(value_str)) < 0) {
+    char dev_value[4];  // Adjust size as needed
+    if (read(fd, dev_value, sizeof(dev_value)) < 0) {
         perror("Failed to read device");
         close(fd);
         return -1;
@@ -26,13 +22,13 @@ int read_device(const char *device) {
     close(fd);
 
     // Convert string (representing the switch state) to integer
-    int value = atoi(value_str);
+    int value = atoi(dev_value);
     return value;
 }
 
 // Function to write a command to the stopwatch device
 void write_stopwatch(const char *command) {
-    int fd = open(STOPWATCH_DEVICE, O_WRONLY);
+    int fd = open("/dev/stopwatch", O_WRONLY);
     if (fd < 0) {
         perror("Failed to open stopwatch device");
         return;
@@ -46,8 +42,8 @@ void write_stopwatch(const char *command) {
 }
 
 // Function to read the current stopwatch time from the device
-void read_stopwatch_time(int *minutes, int *seconds, int *hundredths) {
-    int fd = open(STOPWATCH_DEVICE, O_RDONLY);
+void read_stopwatch(int *minutes, int *seconds, int *hundredths) {
+    int fd = open("/dev/stopwatch", O_RDONLY);
     if (fd < 0) {
         perror("Failed to open stopwatch device");
         return;
@@ -65,15 +61,15 @@ void read_stopwatch_time(int *minutes, int *seconds, int *hundredths) {
 
 int main() {
     int previous_key_state = 0;
-    int stopwatch_running = 0;  // 0 for paused, 1 for running
+    int stopwatch_running = 1;  // 0 for paused, 1 for running
     int minutes, seconds, hundredths;
 
     printf("Starting stopwatch control program...\n");
 
     while (1) {
         // Read the current state of the KEY and SW devices
-        int key_state = read_device(KEY_DEVICE);
-        int switch_state = read_device(SW_DEVICE);
+        int key_state = read_device("/dev/KEY");
+        int switch_state = read_device("/dev/SW");
 
         // Check if reading from devices failed
         if (key_state < 0 || switch_state < 0) {
@@ -86,7 +82,7 @@ int main() {
         printf("KEY state: %d, SW state: %d\n", key_state, switch_state);
 
         // Read the current stopwatch time before making any changes
-        read_stopwatch_time(&minutes, &seconds, &hundredths);
+        read_stopwatch(&minutes, &seconds, &hundredths);
 
         // Detect KEY0 press for toggling run/pause
         if ((key_state & 0x1) && !(previous_key_state & 0x1)) {
