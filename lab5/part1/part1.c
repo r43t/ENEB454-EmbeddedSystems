@@ -29,4 +29,4 @@ void plot_pixel(int x, int y, char color, char c)
   	printf ("\e[%2dm\e[%d;%dH%c", color, y, x, c);
   	fflush (stdout);
 }
- 
+
