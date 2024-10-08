@@ -64,7 +64,7 @@ void bresenham(int x1, int y1, int x2, int y2) {
    // calculate the slope variables
    delta_x = x2 - x1;
    delta_y = y2 - y1;
-   err = -(delta_x / 2);   // error valuable 
+   err = -(delta_x / 2);   // error variable 
 
    for (x1 = 1,y1 = 1;x1 < x2;++x1) {
       plot_pixel(is_steep ? y1 : x1, is_steep ? x1 : y1, CYAN, '*');
