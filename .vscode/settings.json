@@ -6,6 +6,8 @@
       "interrupt_id.h": "c",
       "fcntl.h": "c",
       "string.h": "c",
-      "unistd.h": "c"
+      "unistd.h": "c",
+      "stdbool.h": "c",
+      "stdlib.h": "c"
    }
 }
