@@ -36,7 +36,6 @@ void bresenham(int x1, int y1, int x2, int y2);
 void cleanup(int signum);
 void drawScreen();
 void updatePositions();
-void clearScreen();
 void initializeObjects();
 void check_input();
 
@@ -98,12 +97,8 @@ void initializeObjects() {
    }
 }
 
-void clearScreen() {
-   printf("\e[H\e[J"); // ANSI escape code to clear the screen
-}
-
 void drawScreen() {
-   clearScreen();
+   printf("\e[H\e[J"); // ANSI escape code to clear the screen
    int i;
    for (i = 0; i < num_objects; i++) {
       plot_pixel(x[i], y[i], color[i], symbol[i]);
@@ -168,7 +163,7 @@ int main() {
    initializeObjects();  // Initialize objects with random positions and directions
 
    animation_time.tv_sec = 0;
-   animation_time.tv_nsec = 100000000L; // 100 ms
+   animation_time.tv_nsec = 500000000L; // 500 ms
 
    printf("\e[?25l"); // Hide cursor
 

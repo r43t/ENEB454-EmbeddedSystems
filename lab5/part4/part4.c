@@ -33,23 +33,22 @@ void bresenham(int x1, int y1, int x2, int y2);
 void cleanup(int signum);
 void drawScreen();
 void updatePositions();
-void clearScreen();
 void initializeObjects();
 
 int main() {
    signal(SIGINT, cleanup); // Handle Ctrl+C to stop animation
 
-   initializeObjects();  // Initialize objects with random positions and directions
+   initializeObjects();  // Initialize objects positions and directions
 
    animation_time.tv_sec = 0;
-   animation_time.tv_nsec = 500000000L; // 100 ms
+   animation_time.tv_nsec = 500000000L; // 500 ms
 
    printf("\e[?25l"); // Hide cursor
 
    while (!stop) {
       drawScreen();       // Draw the objects and lines
       updatePositions();  // Update the positions of the objects
-      nanosleep(&animation_time, NULL);  // Sleep for 100 milliseconds
+      nanosleep(&animation_time, NULL);  // Sleep for 500 ms
    }
 
    cleanup(0);  // Cleanup and show cursor
@@ -74,7 +73,7 @@ void bresenham(int x1, int y1, int x2, int y2) {
    }
    delta_x = x2 - x1;
    delta_y = abs(y2 - y1);
-   err = delta_x / 2;
+   err = -(delta_x / 2);
    step_y = (y1 < y2) ? 1 : -1;
 
    for (; x1 <= x2; x1++) {
@@ -83,10 +82,10 @@ void bresenham(int x1, int y1, int x2, int y2) {
       } else {
          plot_pixel(x1, y1, CYAN, '*');
       }
-      err -= delta_y;
+      err = err - delta_y;
       if (err < 0) {
-         y1 += step_y;
-         err += delta_x;
+         y1 = y1 + step_y;
+         err = err + delta_x;
       }
    }
 }
@@ -102,12 +101,8 @@ void initializeObjects() {
    }
 }
 
-void clearScreen() {
-   printf("\e[H\e[J"); // ANSI escape code to clear the screen
-}
-
 void drawScreen() {
-   clearScreen();
+   printf("\e[H\e[J"); // ANSI escape code to clear the screen
    int i;
    // Draw the objects and connect them with lines
    for (i = 0; i < OBJECTS - 1; i++) {
