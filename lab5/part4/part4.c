@@ -27,6 +27,7 @@ int dx[OBJECTS], dy[OBJECTS];     // Direction arrays
 char symbols[OBJECTS] = {'x', '|', '"', '^', '-', '+', '~'}; // Symbols for objects
 char colors[OBJECTS] = {RED, GREEN, YELLOW, CYAN, WHITE, BLUE, MAGENTA}; // Color codes
 
+// Function prototypes
 void plot_pixel(int x, int y, char color, char c);
 void bresenham(int x1, int y1, int x2, int y2);
 void cleanup(int signum);
@@ -35,12 +36,24 @@ void updatePositions();
 void clearScreen();
 void initializeObjects();
 
-void cleanup(int signum) {
-   stop = 1;
-   printf("\e[?25h\e[0m"); // Show cursor and reset color
-   printf("\e[2J");        // Clear the screen
-   fflush(stdout);
-   exit(0); // Exit the program
+int main() {
+   signal(SIGINT, cleanup); // Handle Ctrl+C to stop animation
+
+   initializeObjects();  // Initialize objects with random positions and directions
+
+   animation_time.tv_sec = 0;
+   animation_time.tv_nsec = 500000000L; // 100 ms
+
+   printf("\e[?25l"); // Hide cursor
+
+   while (!stop) {
+      drawScreen();       // Draw the objects and lines
+      updatePositions();  // Update the positions of the objects
+      nanosleep(&animation_time, NULL);  // Sleep for 100 milliseconds
+   }
+
+   cleanup(0);  // Cleanup and show cursor
+   return 0;
 }
 
 void plot_pixel(int x, int y, char color, char c) {
@@ -121,22 +134,10 @@ void updatePositions() {
    }
 }
 
-int main() {
-   signal(SIGINT, cleanup); // Handle Ctrl+C to stop animation
-
-   initializeObjects();  // Initialize objects with random positions and directions
-
-   animation_time.tv_sec = 0;
-   animation_time.tv_nsec = 500000000L; // 100 ms
-
-   printf("\e[?25l"); // Hide cursor
-
-   while (!stop) {
-      drawScreen();       // Draw the objects and lines
-      updatePositions();  // Update the positions of the objects
-      nanosleep(&animation_time, NULL);  // Sleep for 100 milliseconds
-   }
-
-   cleanup(0);  // Cleanup and show cursor
-   return 0;
+void cleanup(int signum) {
+   stop = 1;
+   printf("\e[?25h\e[0m"); // Show cursor and reset color
+   printf("\e[2J");        // Clear the screen
+   fflush(stdout);
+   exit(0); // Exit the program
 }
