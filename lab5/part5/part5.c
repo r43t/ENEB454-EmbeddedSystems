@@ -25,7 +25,7 @@ struct timespec animation_time;
 int num_objects = 7;      // Starting with 7 objects
 bool draw_lines = true;   // Whether to draw lines between objects
 
-// Object properties (instead of struct)
+// Object properties
 int x[MAX_OBJECTS], y[MAX_OBJECTS];
 int dx[MAX_OBJECTS], dy[MAX_OBJECTS];
 char symbol[MAX_OBJECTS];
@@ -142,11 +142,11 @@ void check_input() {
       if (key_state[1] == '1') {
          animation_time.tv_nsec += 20000000L; // Decrease speed
       }
-      if (key_state[2] == '1' && num_objects + 2 <= MAX_OBJECTS) {
-         num_objects += 2; // Increase objects
+      if (key_state[2] == '1' && num_objects + 1 <= MAX_OBJECTS) {
+         num_objects += 1; // Increase objects
       }
-      if (key_state[3] == '1' && num_objects > 2) {
-         num_objects -= 2; // Decrease objects
+      if (key_state[3] == '1' && num_objects > 1) {
+         num_objects -= 1; // Decrease objects
       }
 
       // Check SW state to toggle line drawing
