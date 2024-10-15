@@ -93,7 +93,8 @@ void initializeObjects() {
       dx[i] = (rand() % 2) == 0 ? -1 : 1;
       dy[i] = (rand() % 2) == 0 ? -1 : 1;
       symbol[i] = symbols[i % 7];
-      color[i] = colors[i % 7];
+      color[i] = YELLOW;
+      //color[i] = colors[i % 7];
    }
 }
 
@@ -136,16 +137,22 @@ void check_input() {
       read(sw_fd, sw_state, sizeof(sw_state));
 
       // Handle KEY presses
-      if (key_state[0] == '1') {
+      if (key_state[0] & 0x1) {
          animation_time.tv_nsec -= 20000000L; // Increase speed
+         if (animation_time.tv_nsec < 10000000L) { // Limit the speed
+            animation_time.tv_nsec = 10000000L; // Set a minimum sleep time (fastest speed)
+         }
       }
-      if (key_state[1] == '1') {
+      if (key_state[0] & 0x2) {
          animation_time.tv_nsec += 20000000L; // Decrease speed
+         if (animation_time.tv_nsec > 999999999L) { // Limit the speed
+            animation_time.tv_nsec = 999999999L; // Set a maximum sleep time (slowest speed)
+         }
       }
-      if (key_state[2] == '1' && num_objects + 1 <= MAX_OBJECTS) {
+      if (key_state[0] & 0x4 && num_objects + 1 <= MAX_OBJECTS) {
          num_objects += 1; // Increase objects
       }
-      if (key_state[3] == '1' && num_objects > 1) {
+      if (key_state[0] & 0x8 && num_objects > 1) {
          num_objects -= 1; // Decrease objects
       }
 
