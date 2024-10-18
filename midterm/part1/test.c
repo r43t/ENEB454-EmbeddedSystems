@@ -6,6 +6,7 @@
 #include <asm/io.h>
 #include <asm/uaccess.h>
 #include <linux/interrupt.h>
+#include <linux/slab.h>
 #include "address_map_arm.h"
 #include "interrupt_ID.h"
 
@@ -16,6 +17,8 @@ static ssize_t VGA_device_read (struct file *, char *, size_t, loff_t *);
 static ssize_t VGA_device_write(struct file *, const char *, size_t, loff_t *);
 
 void plot_pixel(int x, int y, short int color);
+void get_screen_specs (volatile int * pixel_ctrl_ptr);
+void clear_screen(void);
 
 #define SUCCESS 0
 #define VGA_DEV "VGA"
@@ -38,8 +41,7 @@ static struct file_operations VGA_fops = {
 // START of declarations for the pixel buffer
 void *LW_virtual;				// used to map physical addresses for the light-weight bridge
 volatile int * pixel_ctrl_ptr;			// virtual address of pixel buffer controller
-volatile int *vga_ptr;  // Declare vga_ptr
-volatile int *pixel_buffer;
+int pixel_buffer;
 int resolution_x, resolution_y;        // VGA screen size
 
 // END of declarations for the ports
@@ -66,12 +68,13 @@ static int __init start_video(void)
 	err = cdev_add (VGA_cdev, VGA_dev_no, 1);
 	if (err < 0) {
 		printk (KERN_ERR "/dev/%s: cdev_add() failed\n", VGA_DEV);
+		unregister_chrdev_region(VGA_dev_no, 1);
 		return err;
 	}
 	
 	// Add the class to the kernel
 	VGA_class = class_create (THIS_MODULE, VGA_DEV);
-	device_create (VGA_class, NULL, VGA_dev_no, NULL, VGA_DEV );
+	device_create (VGA_class, NULL, VGA_dev_no, NULL, VGA_DEV);
 	printk (KERN_INFO "VGA driver added\n");
 
 	/* END of code to make a character device driver */
@@ -79,17 +82,17 @@ static int __init start_video(void)
 	/* START of code to set up virtual port addresses */
 	// generate a virtual address for the FPGA lightweight bridge
 	LW_virtual = ioremap_nocache (LW_BRIDGE_BASE, LW_BRIDGE_SPAN);
-   if (LW_virtual == 0) {
+   if (!LW_virtual) {
       printk(KERN_ERR "Error: ioremap_nocache returned NULL\n");
    }
 
    // Create virtual memory access to the pixel buffer controller
-   pixel_ctrl_ptr = (unsigned int *)(LW_virtual + 0x00003020);
+   pixel_ctrl_ptr = (volatile int *)(LW_virtual + PIXEL_BUF_CTRL_BASE);
    get_screen_specs(pixel_ctrl_ptr);   // determine X, Y screen size
 
    // Create virtual memory access to the pixel buffer
-   pixel_buffer = (volatile int *) ioremap_nocache(0xC8000000, 0x00040000);
-   if (pixel_buffer == 0) {
+   pixel_buffer = (int)ioremap_nocache(0xC8000000, 0x0003FFFF);
+   if (!pixel_buffer) {
       printk(KERN_ERR "Error: ioremap_nocache returned NULL\n");
    }
 
@@ -108,12 +111,15 @@ static void __exit stop_video(void)
 	if(pixel_buffer) {
 		iounmap ((void *)pixel_buffer);
 	}
-
-	/* Remove the device from the kernel */
-	device_destroy(VGA_class, VGA_dev_no);  // Destroy the device
-   cdev_del(VGA_cdev);					// Delete the structure
-   class_destroy(VGA_class);        // Remove the class
-   unregister_chrdev_region(VGA_dev_no, 1); // Unregister the device number
+	if (VGA_class) {
+		/* Remove the device from the kernel */
+		device_destroy(VGA_class, VGA_dev_no);  // Destroy the device
+		class_destroy(VGA_class);        // Remove the class
+	}
+	if (VGA_cdev) {
+		cdev_del(VGA_cdev);					// Delete the structure
+	}
+	unregister_chrdev_region(VGA_dev_no, 1); // Unregister the device number
 }
 
 void get_screen_specs (volatile int * pixel_ctrl_ptr) 
@@ -134,9 +140,12 @@ void clear_screen()
 
 void plot_pixel(int x, int y, short int color) 
 {
-	// Calculate the pixel address and assign the color
-   volatile short int *pixel_address = pixel_buffer + (y * 320 + x);
-   *pixel_address = color;
+	if (x >= 0 && x < resolution_x && y >= 0 && y < resolution_y) {
+		volatile int *pixel_address = (volatile int *)(pixel_buffer + (y * resolution_x + x));
+		*pixel_address = color;
+	} else {
+		printk(KERN_ERR "Attempted to plot pixel out of bounds: (%d, %d)\n", x, y);
+	}
 }
 
 /* Called when a process opens the VGA driver */
@@ -151,52 +160,66 @@ static int VGA_device_release(struct inode *inode, struct file *file)
 	return 0;
 }
 
-static ssize_t VGA_device_read(struct file *filp, char *buffer, size_t length, loff_t *offset)
-{
-	char message[16];  // extra byte for NULL terminator
-	int msg_length;
+static ssize_t VGA_device_read(struct file *filp, char __user *buffer, size_t length, loff_t *offset) {
+   char *screen_size = "320 240\n"; // String representing the VGA screen size
+   size_t size = strlen(screen_size); // Length of the string
 
-	// Format the message "ccc rrr" with the current screen resolution
-	msg_length = snprintf(message, sizeof(message), "%03d %03d\n", resolution_x, resolution_y);
+   if (*offset >= size) {
+      return 0; // End of file
+   }
 
-	// Return the message to the user
-	if (*offset >= msg_length) { 
-		return 0;
-	}
-	if (copy_to_user(buffer, message, msg_length)) {
-		return -EFAULT;
-	}
-	*offset += msg_length;
+   if (length > size - *offset) {
+      length = size - *offset; // Adjust length if it exceeds the remaining size
+   }
 
-	return msg_length;
+   if (copy_to_user(buffer, screen_size + *offset, length)) {
+      return -EFAULT; // Error in copying data to user space
+   }
+
+   *offset += length; // Update the file offset
+   return length; // Return number of bytes read
 }
 
-static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t length, loff_t *offset)
-{
-	char vga_string[VGA_SIZE];
-	int x, y, color;
-	
-	if (length > VGA_SIZE) return -EINVAL; // Command too long
-	if (copy_from_user(vga_string, buffer, length)) return -EFAULT;
-	vga_string[length] = '\0'; // Ensure null termination
+static ssize_t VGA_device_write(struct file *filp, const char __user *buffer, size_t length, loff_t *offset) {
+    char *vga_command;
+    int x, y;
+    short int color;
 
-	if (strncmp(vga_string, "clear", 5) == 0) {
-		clear_screen();
-	} else if (sscanf(vga_string, "pixel %d,%d %d", &x, &y, &color) == 3) {
-		if (x >= 0 && x < resolution_x && y >= 0 && y < resolution_y) {
-			plot_pixel(x, y, color);
-		} else {
-			printk(KERN_ERR "/dev/%s: Invalid pixel coordinates\n", VGA_DEV);
-			return -EINVAL;
-		}
-	} else {
-		printk(KERN_ERR "/dev/%s: Invalid command\n", VGA_DEV);
-		return -EINVAL;
-	}
+    // Allocate memory for the command string
+    vga_command = kmalloc(length + 1, GFP_KERNEL);
+    if (!vga_command) {
+        return -ENOMEM; // Memory allocation failed
+    }
 
-	return length;
+    if (copy_from_user(vga_command, buffer, length)) {
+        kfree(vga_command);
+        return -EFAULT; // Error in copying data from user space
+    }
+    
+    vga_command[length] = '\0'; // Ensure null termination
+
+    // Check for the clear command
+    if (strncmp(vga_command, "clear", 5) == 0) {
+        clear_screen(); // Function to clear the VGA display
+    } 
+    // Check for pixel command
+    else if (sscanf(vga_command, "pixel %d,%d %hd", &x, &y, &color) == 3) {
+        if (x >= 0 && x < 320 && y >= 0 && y < 240) {
+            plot_pixel(x, y, color); // Call to plot the pixel
+        } else {
+            printk(KERN_ERR "/dev/video: Invalid pixel coordinates\n");
+            kfree(vga_command);
+            return -EINVAL;
+        }
+    } else {
+        printk(KERN_ERR "/dev/video: Invalid command\n");
+        kfree(vga_command);
+        return -EINVAL;
+    }
+
+    kfree(vga_command); // Free allocated memory
+    return length; // Return the number of bytes written (not echoed back)
 }
-
 
 MODULE_LICENSE("GPL");
 
