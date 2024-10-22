@@ -151,17 +151,12 @@ void clear_screen()
    }
 }
 
-void plot_pixel(int x, int y, short int color) 
+// Function to plot a pixel at (x, y) with color
+void plot_pixel(int x, int y, short int color)
 {
-	if (x >= 0 && x < resolution_x && y >= 0 && y < resolution_y) {
-		// Each pixel is 2 bytes (16 bits), so multiply by 2 to get the correct address offset
-		volatile int *pixel_address = (volatile int *)(pixel_buffer + (y * resolution_x + x) * 2);
-
-		// Clear the upper 16 bits (assuming the buffer stores two pixels per int)
-		*pixel_address = (*pixel_address & 0xFFFF0000) | (color & 0xFFFF);
-	} else {
-		printk(KERN_ERR "Attempted to plot pixel out of bounds: (%d, %d)\n", x, y);
-	}
+	volatile short int * pixel_address;
+	pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
+	*pixel_address = color;
 }
 
 /* Called when a process opens the VGA driver */

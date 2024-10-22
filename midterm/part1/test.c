@@ -154,9 +154,9 @@ void clear_screen()
 // Function to plot a pixel at (x, y) with color
 void plot_pixel(int x, int y, short int color)
 {
-    volatile short int pixel_address;
-    pixel_address = (volatile short int)(pixel_buffer + (y << 10) + (x << 1));
-    *pixel_address = color;
+	volatile short int * pixel_address;
+	pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
+	*pixel_address = color;
 }
 
 /* Called when a process opens the VGA driver */
