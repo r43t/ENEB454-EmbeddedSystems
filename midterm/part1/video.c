@@ -17,7 +17,7 @@
 // Global Variables needed to use the pixel buffer
 void *LW_virtual;					// used to access FPGA light-weight bridge
 volatile int * pixel_ctrl_ptr;	// virtual address of pixel buffer controller
-volatile int pixel_buffer;					// used for virtual address of pixel buffer
+int pixel_buffer;	// used for virtual address of pixel buffer
 int resolution_x, resolution_y;	// VGA screen size
 
 static dev_t VGA_dev_no = 0;
@@ -90,7 +90,7 @@ static int __init start_video(void)
 	get_screen_specs(pixel_ctrl_ptr);  // Determine X, Y screen size
 
 	// Create virtual memory access to the pixel buffer
-	pixel_buffer = (volatile int)ioremap_nocache(0xC8000000, 0x0003FFFF);
+	pixel_buffer = (int)ioremap_nocache(0xC8000000, 0x0003FFFF);
 	if (pixel_buffer == 0) {
 		printk(KERN_ERR "Error: ioremap_nocache returned NULL for pixel_buffer\n");
 		iounmap(LW_virtual);
@@ -154,8 +154,11 @@ void clear_screen()
 void plot_pixel(int x, int y, short int color) 
 {
 	if (x >= 0 && x < resolution_x && y >= 0 && y < resolution_y) {
-		volatile int *pixel_address = (volatile int *)(pixel_buffer + (y * resolution_x + x));
-		*pixel_address = color;
+		// Each pixel is 2 bytes (16 bits), so multiply by 2 to get the correct address offset
+		volatile int *pixel_address = (volatile int *)(pixel_buffer + (y * resolution_x + x) * 2);
+
+		// Clear the upper 16 bits (assuming the buffer stores two pixels per int)
+		*pixel_address = (*pixel_address & 0xFFFF0000) | (color & 0xFFFF);
 	} else {
 		printk(KERN_ERR "Attempted to plot pixel out of bounds: (%d, %d)\n", x, y);
 	}
