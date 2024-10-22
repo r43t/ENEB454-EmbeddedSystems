@@ -21,6 +21,7 @@ void set_pixel(int x, int y, unsigned int color) {
 int main() {
     int width = 320;  // Screen width
     int height = 240; // Screen height
+    int x, y;
     unsigned int color = 0xFFFF; // White color
 
     // Clear the screen first
@@ -33,8 +34,8 @@ int main() {
     fclose(vga_file);
 
     // Fill the VGA screen with the specified color
-    for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
+    for (y = 0; y < height; y++) {
+        for (x = 0; x < width; x++) {
             set_pixel(x, y, color);
         }
     }
