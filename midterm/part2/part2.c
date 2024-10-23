@@ -155,14 +155,8 @@ void clear_screen()
 // Function to plot a pixel at (x, y) with color
 void plot_pixel(int x, int y, short int color)
 {
-   if (x >= 0 && x < resolution_x && y >= 0 && y < resolution_y) {
-	   volatile short int * pixel_address;
-	   pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
-	   *pixel_address = color;
-   }
-   else {
-      printk("Error, x and y coordinates are out of bounds.");
-   }
+	volatile short int * pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
+	*pixel_address = color;
 }
 
 void draw_line(int x1, int y1, int x2, int y2, short int color) {
