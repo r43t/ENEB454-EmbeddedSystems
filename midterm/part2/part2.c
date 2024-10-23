@@ -180,7 +180,7 @@ void draw_line(int x1, int y1, int x2, int y2, short int color) {
       y2 = temp;
    }
 
-   // Ensure that x1 is always less than x2
+   // Making sure that x1 < x2
    if (x1 > x2) {
       temp = x1;
       x1 = x2;
@@ -201,7 +201,7 @@ void draw_line(int x1, int y1, int x2, int y2, short int color) {
       if (is_steep) {
          plot_pixel(y, x, color);  // If the line is steep, swap x and y for plotting
       } else {
-         plot_pixel(x, y, color);  // Otherwise, plot normally
+         plot_pixel(x, y, color);  // If not, plot normally
       }
       err -= delta_y;
       if (err < 0) {
