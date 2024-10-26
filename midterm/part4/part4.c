@@ -13,7 +13,9 @@
 #define VGA_DEV "video"
 #define VGA_BYTES 2		// number of bytes returned when read
 #define VGA_SIZE 256		// used for writing commands
-#define STATUS_REGISTER_OFFSET 0x0000000C  // Status register offset
+#define STATUS_REG 0xFF20302C
+#define BUFFER_REG 0xFF203020
+#define STATUS_REGISTER_OFFSET 0x0000000C
 
 // Global Variables needed to use the pixel buffer
 void *LW_virtual;					// used to access FPGA light-weight bridge
@@ -35,7 +37,7 @@ void get_screen_specs (volatile int * pixel_ctrl_ptr);
 void clear_screen(void);
 void draw_line(int x1, int y1, int x2, int y2, short int color);
 void sync_vga(volatile int *pixel_ctrl_ptr);
-void draw_box(int x, int y, short int color);
+void draw_box(int x1, int y1, int x2, int y2, short int color);
 
 static struct file_operations VGA_fops = {
 	.owner = THIS_MODULE,
@@ -158,12 +160,16 @@ void clear_screen()
 // Function to plot a pixel at (x, y) with color
 void plot_pixel(int x, int y, short int color)
 {
-	if (x > 0 && x < resolution_x && y > 0 && y < resolution_y) {
-		volatile short int * pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
-		*pixel_address = color;
-	} else {
-		printk(KERN_ERR "Error. Coordinates are out of bounds.");
-	}
+   // Debugging output for current pixel coordinates
+   printk(KERN_DEBUG "Attempting to plot pixel at (%d, %d)", x, y);
+   
+   // Adjusting bounds check to include 0
+   if (x >= 0 && x < resolution_x && y >= 0 && y < resolution_y) {
+      volatile short int * pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
+      *pixel_address = color;
+   } else {
+      printk(KERN_ERR "Error. Coordinates are out of bounds: (%d, %d)", x, y);
+   }
 }
 // Function to sync driver with VGA controller
 void sync_vga(volatile int *pixel_ctrl_ptr) 
@@ -179,22 +185,24 @@ void sync_vga(volatile int *pixel_ctrl_ptr)
    printk(KERN_INFO "Synchronized with VGA controller\n");
 }
 
-void draw_box(int x, int y, short int color) 
-{
+void draw_box(int x1, int y1, int x2, int y2, short int color) {
    int min_x, min_y, max_x, max_y, i, j;
-	// Setting the x and y bounds of the 3x3 pixel box
-	min_x = x - 1; max_x = x + 1;
-	min_y = y - 1; max_y = y + 1;
-	if (min_x > 0 && min_y > 0 && max_x < resolution_x && max_y < resolution_y) {
-		// Loop to plot box
-		for (j = min_y;j <= max_y;j++) {
-			for (i = min_x;i <= max_x;i++) {
-				plot_pixel(i, j, color);
-			}
-		}
-	} else {
-		printk(KERN_ERR "Unable to draw 2x2 box.");
-	}
+
+   // Calculate the min and max bounds from the provided coordinates
+   min_x = (x1 < x2) ? x1 : x2;
+   max_x = (x1 > x2) ? x1 : x2;
+   min_y = (y1 < y2) ? y1 : y2;
+   max_y = (y1 > y2) ? y1 : y2;
+
+   // Ensure the box is within screen resolution
+   if (min_x >= 0 && min_y >= 0 && max_x < resolution_x && max_y < resolution_y) {
+      // Loop to plot the box
+      for (j = min_y; j <= max_y; j++) {
+         for (i = min_x; i <= max_x; i++) {
+               plot_pixel(i, j, color);
+         }
+      }
+   }
 }
 
 // Function to draw line between two points
@@ -278,56 +286,54 @@ static ssize_t VGA_device_read(struct file *filp, char *buffer, size_t length, l
 	return bytes;
 }
 
-static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t length, loff_t *offset)
-{
-	char vga_string[VGA_SIZE];
-	int x, y, x1, x2, y1, y2;
-	short int color;
+static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t length, loff_t *offset) {
+   char vga_string[VGA_SIZE];
+   int x1, y1, x2, y2;
+   short int color;
 
-	if (length > VGA_SIZE - 1) {
-		printk(KERN_ERR "Command too long\n");
-		return -EINVAL;
-	}
+   if (length > VGA_SIZE - 1) {
+      printk(KERN_ERR "Command too long\n");
+      return -EINVAL;
+   }
 
-	if (copy_from_user(vga_string, buffer, length) != 0) {
-		printk(KERN_ERR "Error copying from user space\n");
-		return -EFAULT;
-	}
+   if (copy_from_user(vga_string, buffer, length) != 0) {
+      printk(KERN_ERR "Error copying from user space\n");
+      return -EFAULT;
+   }
 
-	vga_string[length] = '\0';  // Null-terminate the string
+   vga_string[length] = '\0';  // Null-terminate the string
 
-	printk(KERN_INFO "Command received: %s\n", vga_string);
+   printk(KERN_INFO "Command received: %s\n", vga_string);
 
-	// Check for "clear" command
-	if (strncmp(vga_string, "clear", 5) == 0) {
-		clear_screen();  
-		printk(KERN_INFO "Screen cleared\n");
-	}
+   // Check for "clear" command
+   if (strncmp(vga_string, "clear", 5) == 0) {
+      clear_screen();  
+      printk(KERN_INFO "Screen cleared\n");
+   }
    // Check for box command
-   else if(sscanf(vga_string, "box %d,%d %hx", &x, &y, &color) == 3) {
-      draw_box(x, y, color);
-		printk(KERN_INFO "Box drawn at (%d, %d) centerpoint in 0x%x\n", x, y, color);
+   else if (sscanf(vga_string, "box %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
+      draw_box(x1, y1, x2, y2, color); // Pass the two corners and color to draw_box
+      printk(KERN_INFO "Box drawn from (%d, %d) to (%d, %d) with color 0x%x\n", x1, y1, x2, y2, color);
    }
    // Check for "sync" command
    else if (strncmp(vga_string, "sync", 4) == 0) {
       sync_vga(pixel_ctrl_ptr);
    }
-	// Check for line command
+   // Existing pixel commands
    else if (sscanf(vga_string, "pixel %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
-		printk(KERN_INFO "Parsed pixel command: x1=%d, y1=%d, x2=%d, y2=%d, color=0x%04x\n", x1, y1, x2, y2, color);
-		draw_line(x1, y1, x2, y2, color); 
-	}
-   // Check for "pixel" command
-	else if (sscanf(vga_string, "pixel %d,%d %hx", &x, &y, &color) == 3) {
-		printk(KERN_INFO "Parsed pixel command: x=%d, y=%d, color=0x%04x\n", x, y, color);
-		plot_pixel(x, y, color); 
-	}
-	else {
-		printk(KERN_ERR "Invalid command: %s\n", vga_string);
-		return -EINVAL;  
-	}
+      printk(KERN_INFO "Parsed pixel command: x1=%d, y1=%d, x2=%d, y2=%d, color=0x%04x\n", x1, y1, x2, y2, color);
+      draw_line(x1, y1, x2, y2, color); 
+   }
+   else if (sscanf(vga_string, "pixel %d,%d %hx", &x1, &y1, &color) == 3) {
+      printk(KERN_INFO "Parsed pixel command: x=%d, y=%d, color=0x%04x\n", x1, y1, color);
+      plot_pixel(x1, y1, color); 
+   }
+   else {
+      printk(KERN_ERR "Invalid command: %s\n", vga_string);
+      return -EINVAL;  
+   }
 
-	return length; 
+   return length; 
 }
 
 MODULE_LICENSE("GPL");

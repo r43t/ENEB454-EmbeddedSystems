@@ -5,7 +5,7 @@
 #include <time.h>
 #include <stdbool.h>
 #include <fcntl.h>
-#include <sys/ioctl.h>
+// #include <sys/ioctl.h>
 #include "address_map_arm.h"
 
 #define WIDTH 320   // Screen width
@@ -18,11 +18,12 @@
 #define WHITE 0xFFFF
 #define BLUE 0x001F
 #define MAGENTA 0x1F1F
-#define VGA_DEVICE "/dev/video"
+
+#define BUFFER_SIZE 64
 
 // Global variables
 volatile sig_atomic_t stop = 0;
-FILE *vga_file = NULL; // Global file pointer for VGA device
+int vga_fd;                      // pointer to device file
 
 // Arrays to represent object properties
 int x[OBJECTS], y[OBJECTS]; // Position arrays
@@ -34,23 +35,25 @@ void cleanup(int signum);
 void updatePositions();
 void initializeObjects();
 void drawScreen();
+void clearScreen();  // Prototype for clearScreen function
 
 int main() {
    signal(SIGINT, cleanup); // Handle Ctrl+C to stop animation
 
    // Open device file for writing commands
-   vga_file = fopen(VGA_DEVICE, "w");
-   if (vga_file == NULL) {
+   vga_fd = open("/dev/video", O_WRONLY);
+   if (vga_fd < 0) {
       perror("Failed to open VGA device");
-      return EXIT_FAILURE;
+      return 1;
    }
-
-   initializeObjects();  // Initialize objects positions and directions
+   // Initialize objects positions and directions
+   initializeObjects();
+   drawScreen();     // draw boxes and lines
 
    while (!stop) {
-      fprintf(vga_file, "clear\n");
-      drawScreen();       // Draw the objects and lines
       updatePositions();  // Update the positions of the objects
+      drawScreen();       // Draw the objects and lines
+      usleep(50000);      // Sleep to control animation speed
    }
 
    cleanup(0);  // Cleanup and show cursor
@@ -69,26 +72,55 @@ void initializeObjects() {
 }
 
 void drawScreen() {
-   fprintf(vga_file, "clear\n");    // Clear screen
-   fflush(vga_file);
+   // Static arrays to hold the previous positions of boxes
+   static int prev_x[OBJECTS], prev_y[OBJECTS];
    int i;
-   // Draw the objects as boxes and connect them with lines
-   for (i = 0; i < OBJECTS - 1; i++) {
-      fprintf(vga_file, "box %d,%d %d,%d %x\n", x[i] - 1, y[i] - 1, x[i] + 1, y[i] + 1, colors[i]); // Draw box
-      fflush(vga_file);
-      fprintf(vga_file, "pixel %d,%d %d,%d %x\n", x[i], y[i], x[i + 1], y[i + 1], colors[i]);    // Connect adjacent pixel
-      fflush(vga_file);
+   char buffer[BUFFER_SIZE];
+   int len;
+
+   // Clear previous boxes
+   for (i = 0; i < OBJECTS; i++) {
+      // Clear the previous box only if the position has changed
+      if (x[i] != prev_x[i] || y[i] != prev_y[i]) {
+         // Clear the previous box
+         len = snprintf(buffer, BUFFER_SIZE, "box %d,%d %d,%d %x\n", prev_x[i] - 1, prev_y[i] - 1, prev_x[i] + 1, prev_y[i] + 1, 0);
+         write(vga_fd, buffer, len);
+      }
+
+      // Draw the new box
+      len = snprintf(buffer, BUFFER_SIZE, "box %d,%d %d,%d %x\n", x[i] - 1, y[i] - 1, x[i] + 1, y[i] + 1, colors[i]);
+      write(vga_fd, buffer, len);
    }
-   // Connect the last point back to the first point to close the shape
-   fprintf(vga_file, "box %d,%d %d,%d %x\n", x[OBJECTS - 1] - 1, y[OBJECTS - 1] - 1, x[OBJECTS - 1] + 1, y[OBJECTS - 1] + 1, colors[OBJECTS - 1]);    // Plot last box
-   fflush(vga_file);
-   fprintf(vga_file, "pixel %d,%d %d,%d %x\n", x[OBJECTS - 1], y[OBJECTS - 1], x[0], y[0], colors[OBJECTS - 1]);
-   fflush(vga_file);  // Flush all commands at once
+
+   // Clear previous lines connecting the boxes
+   for (i = 0; i < OBJECTS - 1; i++) {
+      len = snprintf(buffer, BUFFER_SIZE, "pixel %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0);
+      write(vga_fd, buffer, len);
+   }
+
+   // Clear the line connecting the last box to the first box
+   len = snprintf(buffer, BUFFER_SIZE, "pixel %d,%d %d,%d %x\n", prev_x[OBJECTS - 1], prev_y[OBJECTS - 1], prev_x[0], prev_y[0], 0);
+   write(vga_fd, buffer, len);
+
+   // Draw new lines connecting the current boxes
+   for (i = 0; i < OBJECTS - 1; i++) {
+      len = snprintf(buffer, BUFFER_SIZE, "pixel %d,%d %d,%d %x\n", x[i], y[i], x[i + 1], y[i + 1], WHITE);
+      write(vga_fd, buffer, len);
+   }
+
+   // Connect the last box to the first box
+   len = snprintf(buffer, BUFFER_SIZE, "pixel %d,%d %d,%d %x\n", x[OBJECTS - 1], y[OBJECTS - 1], x[0], y[0], WHITE);
+   write(vga_fd, buffer, len);
+
+   // Update previous positions
+   for (i = 0; i < OBJECTS; i++) {
+      prev_x[i] = x[i];
+      prev_y[i] = y[i];
+   }
 }
 
-// Update the position of box
-void updatePositions() 
-{
+
+void updatePositions() {
    int i;
    for (i = 0; i < OBJECTS; i++) {
       // Move the object
@@ -96,20 +128,18 @@ void updatePositions()
       y[i] += dy[i];
 
       // Check for collision with screen borders and reverse direction if needed
-      if (x[i] <= 1 || x[i] >= WIDTH - 2)
+      if (x[i] <= 1 || x[i] >= WIDTH - 2) {
          dx[i] *= -1;
-      if (y[i] <= 1 || y[i] >= HEIGHT - 2)
+      }
+      if (y[i] <= 1 || y[i] >= HEIGHT - 2) {
          dy[i] *= -1;
+      }
    }
 }
 
 void cleanup(int signum) {
    stop = 1;
-   fprintf(vga_file, "clear\n");
-   fflush(vga_file);  // Ensure command is sent
-
-   if (vga_file != NULL) {
-      fclose(vga_file); // Close the file properly
-      vga_file = NULL;  // Prevent reuse after closing
+   if (vga_fd >= 0) {
+      close(vga_fd); // Close the file properly
    }
 }
