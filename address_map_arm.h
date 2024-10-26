@@ -35,4 +35,3 @@
 #define ADC_BASE              0x00004000
 
 #define LW_BRIDGE_SPAN			0x00005000
-
