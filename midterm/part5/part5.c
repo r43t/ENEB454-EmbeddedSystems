@@ -73,15 +73,12 @@ void check_input() {
    int key_fd, sw_fd;
    char key_state[4];
    int sw_state;
-   
    // Open and read from KEY and SW device files
    key_fd = open("/dev/KEY", O_RDONLY);
    sw_fd = open("/dev/SW", O_RDONLY);
-   
    if (key_fd != -1 && sw_fd != -1) {
       read(key_fd, key_state, sizeof(key_state));
       read(sw_fd, &sw_state, sizeof(sw_state));
-
       // Handle KEY presses
       if (key_state[0] & 0x1) {     // KEY0
          animation_time.tv_nsec -= 20000000L; // Increase speed
@@ -107,7 +104,6 @@ void check_input() {
       }
       // Check SW state to toggle line drawing
       draw_lines = (sw_state > 0) ? false : true; // Turn off line if any switch is on
-
       close(key_fd);
       close(sw_fd);
    }
@@ -192,9 +188,9 @@ void updatePositions() {
 }
 
 void cleanup(int signum) {
-    stop = 1;
-    if (vga_fd >= 0) {  // Close using vga_fd, not vga_file
-        write(vga_fd, "clear\n", 6);
-        close(vga_fd);
-    }
+   stop = 1;
+   if (vga_fd >= 0) {  // Close using vga_fd, not vga_file
+      write(vga_fd, "clear\n", 6);
+      close(vga_fd);
+   }
 }

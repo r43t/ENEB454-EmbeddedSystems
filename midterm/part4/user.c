@@ -5,7 +5,6 @@
 #include <time.h>
 #include <stdbool.h>
 #include <fcntl.h>
-// #include <sys/ioctl.h>
 #include "address_map_arm.h"
 
 #define WIDTH 320   // Screen width
@@ -35,7 +34,6 @@ void cleanup(int signum);
 void updatePositions();
 void initializeObjects();
 void drawScreen();
-void clearScreen();  // Prototype for clearScreen function
 
 int main() {
    signal(SIGINT, cleanup); // Handle Ctrl+C to stop animation
@@ -68,6 +66,23 @@ void initializeObjects() {
       y[i] = rand() % (HEIGHT - 2) + 1; // Ensure y is within bounds
       dx[i] = (rand() % 2) == 0 ? -1 : 1; // Random direction
       dy[i] = (rand() % 2) == 0 ? -1 : 1; // Random direction
+   }
+}
+
+void updatePositions() {
+   int i;
+   for (i = 0; i < OBJECTS; i++) {
+      // Move the object
+      x[i] += dx[i];
+      y[i] += dy[i];
+
+      // Check for collision with screen borders and reverse direction if needed
+      if (x[i] <= 1 || x[i] >= WIDTH - 2) {
+         dx[i] *= -1;
+      }
+      if (y[i] <= 1 || y[i] >= HEIGHT - 2) {
+         dy[i] *= -1;
+      }
    }
 }
 
@@ -116,24 +131,6 @@ void drawScreen() {
    for (i = 0; i < OBJECTS; i++) {
       prev_x[i] = x[i];
       prev_y[i] = y[i];
-   }
-}
-
-
-void updatePositions() {
-   int i;
-   for (i = 0; i < OBJECTS; i++) {
-      // Move the object
-      x[i] += dx[i];
-      y[i] += dy[i];
-
-      // Check for collision with screen borders and reverse direction if needed
-      if (x[i] <= 1 || x[i] >= WIDTH - 2) {
-         dx[i] *= -1;
-      }
-      if (y[i] <= 1 || y[i] >= HEIGHT - 2) {
-         dy[i] *= -1;
-      }
    }
 }
 
