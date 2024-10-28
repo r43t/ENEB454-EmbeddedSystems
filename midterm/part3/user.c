@@ -3,27 +3,41 @@
 #include <string.h>
 #include <unistd.h>
 #include <signal.h>
+#include <fcntl.h>
 
 #define VGA_DEVICE "/dev/video"
+#define BUFFER_SIZE 128
 #define WHITE 0xFFFF
 
 // Global variables
 volatile sig_atomic_t stop = 0;
-FILE *vga_file = NULL; // Global file pointer for VGA device
+int vga_fd;             // address to store device file
+int x1, y1, x2, y2;     // Initial coordinates
+int x[2] = {0, 319}, y[2] = {0, 0};
 
 // Function prototypes
 void cleanup(int signum);
-void set_pixel(FILE *vga_file, int x1, int y1, int x2, int y2, unsigned int color);
+void set_pixel();
 
 // Function to send a pixel command to the VGA device
-void set_pixel(FILE *vga_file, int x1, int y1, int x2, int y2, unsigned int color) {
-   if (vga_file == NULL) {
-      perror("VGA device file is not open");
-      exit(EXIT_FAILURE);
+void set_pixel() {
+   char buffer[BUFFER_SIZE];
+   static int prev_x[2], prev_y[2];
+   int len, i;
+
+   // Clear the previous line
+   len = snprintf(buffer, BUFFER_SIZE, "line %d,%d %d,%d %x\n", prev_x[0], prev_y[0], prev_x[1], prev_y[1], 0); // Black Line
+   write(vga_fd, buffer, len);
+
+   // Draw new line
+   len = snprintf(buffer, BUFFER_SIZE, "line %d,%d %d,%d %x\n", x[0], y[0], x[1], y[1], WHITE);
+   write(vga_fd, buffer, len);
+
+   // Update previous line
+   for (i = 0; i < 2; i++) {
+      prev_x[i] = x[i];
+      prev_y[i] = y[i];
    }
-   // Create command string
-   fprintf(vga_file, "pixel %d,%d %d,%d 0x%06X\n", x1, y1, x2, y2, color);
-   fflush(vga_file); // Ensure command is written immediately
 }
 
 int main() 
@@ -31,16 +45,14 @@ int main()
    signal(SIGINT, cleanup); // Handle Ctrl+C to stop animation
 
    int direction = 1; // up = 1; down = -1
-   int x1 = 0, y1 = 0, x2 = 319, y2 = 0;   // Initial line at top row
-   unsigned int color = WHITE; // White color
 
    // Open device file for writing commands
-   vga_file = fopen(VGA_DEVICE, "w");
-   if (vga_file == NULL) {
+   vga_fd = open("/dev/video", O_WRONLY);
+   if (vga_fd < 0) {
       perror("Failed to open VGA device");
-      return EXIT_FAILURE;
+      return 1;
    }
-
+   
    while (!stop)
    {
       // First, check boundary conditions before drawing
@@ -55,19 +67,17 @@ int main()
       }
 
       // Clear the screen
-      fprintf(vga_file, "clear\n");
-      fflush(vga_file);  // Ensure command is sent
+      write(vga_fd, "clear\n", 6);
 
       // Draw the line
-      set_pixel(vga_file, x1, y1, x2, y2, WHITE); // White Line
+      set_pixel();
       
       // Update position
       y1 += direction; // Move the line up or down
       y2 += direction;
 
       // Sync with VGA controller
-      fprintf(vga_file, "sync\n");    
-      fflush(vga_file);  // Ensure sync command is sent
+      write(vga_fd, "sync\n", 5);
    }
    cleanup(0); // Cleanup resources
    return 0;
@@ -75,8 +85,6 @@ int main()
 
 void cleanup(int signum) {
    stop = 1;
-   fprintf(vga_file, "clear\n");
-   fflush(vga_file);  // Ensure command is sent
-   vga_file = NULL;  // Prevent double fclose or reuse
-   exit(0); // Exit the program
+   write(vga_fd, "clear\n", 6);
+   close(vga_fd);
 }

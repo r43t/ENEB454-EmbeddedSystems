@@ -269,7 +269,7 @@ static ssize_t VGA_device_read(struct file *filp, char *buffer, size_t length, l
 static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t length, loff_t *offset)
 {
 	char vga_string[VGA_SIZE];
-	int x, y, x1, x2, y1, y2;
+	int x1, x2, y1, y2;
 	short int color;
 
 	if (length > VGA_SIZE - 1) {
@@ -296,13 +296,13 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       printk(KERN_INFO "Syncing with VGA controller...\n");
 		sync_vga(pixel_ctrl_ptr);
    }
-	// Check for line command
-   else if (sscanf(vga_string, "pixel %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
-		printk(KERN_INFO "Parsed pixel command: x1=%d, y1=%d, x2=%d, y2=%d, color=0x%04x\n", x1, y1, x2, y2, color);
+	// Check for "line" command
+   else if (sscanf(vga_string, "line %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
+		printk(KERN_INFO "Parsed line command: x1=%d, y1=%d, x2=%d, y2=%d, color=0x%04x\n", x1, y1, x2, y2, color);
 		draw_line(x1, y1, x2, y2, color); 
 	}
    // Check for "pixel" command
-	else if (sscanf(vga_string, "pixel %d,%d %hx", &x, &y, &color) == 3) {
+	else if (sscanf(vga_string, "pixel %d,%d %hx", &x1, &y1, &color) == 3) {
 		printk(KERN_INFO "Parsed pixel command: x=%d, y=%d, color=0x%04x\n", x, y, color);
 		plot_pixel(x, y, color); 
 	}

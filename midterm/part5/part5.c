@@ -22,8 +22,9 @@
 
 // Global variables
 volatile sig_atomic_t stop = 0;
-int vga_fd;       // pointer for vga device file
+int vga_fd;                      // pointer for vga device file
 struct timespec animation_time;
+int rise = 1, run = 1;           // speed of travel across screen
 
 // Arrays to represent object properties
 int x[MAX_OBJECTS], y[MAX_OBJECTS]; // Position arrays
@@ -84,6 +85,7 @@ void check_input() {
          animation_time.tv_nsec -= 20000000L; // Increase speed
          if (animation_time.tv_nsec < 10000000L) { 
             animation_time.tv_nsec = 10000000L; // Set a minimum sleep time (fastest speed)
+            // rise += 1; run += 1;
          }
       }
       if (key_state[0] & 0x2) {     // KEY1
@@ -109,17 +111,6 @@ void check_input() {
    }
 }
 
-void initializeObjects() {
-   srand(time(NULL));  // Seed the random number generator
-   int i;
-   for (i = 0; i < num_objects; i++) {
-      x[i] = rand() % (WIDTH - 2) + 1; // Ensure x is within bounds
-      y[i] = rand() % (HEIGHT - 2) + 1; // Ensure y is within bounds
-      dx[i] = (rand() % 2) == 0 ? -1 : 1; // Random direction
-      dy[i] = (rand() % 2) == 0 ? -1 : 1; // Random direction
-   }
-}
-
 // Clear previous boxes and lines, and draw new ones
 void drawScreen() {
    char buffer[64];  // Buffer for commands to send to the VGA device
@@ -141,25 +132,25 @@ void drawScreen() {
 
    // Clear previous lines connecting the boxes
    for (i = 0; i < num_objects - 1; i++) {
-      snprintf(buffer, sizeof(buffer), "pixel %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0); // Clear previous line
+      snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0); // Clear previous line
       write(vga_fd, buffer, sizeof(buffer));
    }
 
    // Clear the line connecting the last box to the first box
-   snprintf(buffer, sizeof(buffer), "pixel %d,%d %d,%d %x\n", prev_x[num_objects - 1], prev_y[num_objects - 1], prev_x[0], prev_y[0], 0); // Clear previous line from last to first box
+   snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", prev_x[num_objects - 1], prev_y[num_objects - 1], prev_x[0], prev_y[0], 0); // Clear previous line from last to first box
    write(vga_fd, buffer, sizeof(buffer));
 
    // Draw new lines connecting the current boxes
    for (i = 0; i < num_objects - 1; i++) {
       if (draw_lines) {
-         snprintf(buffer, sizeof(buffer), "pixel %d,%d %d,%d %x\n", x[i], y[i], x[i + 1], y[i + 1], WHITE); // Draw new line in WHITE
+         snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", x[i], y[i], x[i + 1], y[i + 1], WHITE); // Draw new line in WHITE
          write(vga_fd, buffer, sizeof(buffer));
       }
    }
 
    // Connect the last box to the first box
    if (draw_lines) {
-      snprintf(buffer, sizeof(buffer), "pixel %d,%d %d,%d %x\n", x[num_objects - 1], y[num_objects - 1], x[0], y[0], WHITE); // Draw line from last box to first box
+      snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", x[num_objects - 1], y[num_objects - 1], x[0], y[0], WHITE); // Draw line from last box to first box
       write(vga_fd, buffer, sizeof(buffer));
    }
 
@@ -169,7 +160,18 @@ void drawScreen() {
       prev_y[i] = y[i];
    }
 }
-
+/* Function to initialize coordinates of boxes on screen */
+void initializeObjects() {
+   srand(time(NULL));  // Seed the random number generator
+   int i;
+   for (i = 0; i < num_objects; i++) {
+      x[i] = rand() % (WIDTH - 2) + 1; // Ensure x is within bounds
+      y[i] = rand() % (HEIGHT - 2) + 1; // Ensure y is within bounds
+      dx[i] = (rand() % 2) == 0 ? -run : run; // Random direction
+      dy[i] = (rand() % 2) == 0 ? -rise : rise; // Random direction
+   }
+}
+/* Function to update positions of coordinates*/
 void updatePositions() {
    int i;
    for (i = 0; i < num_objects; i++) {

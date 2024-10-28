@@ -23,6 +23,7 @@
 // Global variables
 volatile sig_atomic_t stop = 0;
 int vga_fd;                      // pointer to device file
+int rise = 1, run = 1;                   // speed of travel across screen
 
 // Arrays to represent object properties
 int x[OBJECTS], y[OBJECTS]; // Position arrays
@@ -64,8 +65,8 @@ void initializeObjects() {
    for (i = 0; i < OBJECTS; i++) {
       x[i] = rand() % (WIDTH - 2) + 1; // Ensure x is within bounds
       y[i] = rand() % (HEIGHT - 2) + 1; // Ensure y is within bounds
-      dx[i] = (rand() % 2) == 0 ? -1 : 1; // Random direction
-      dy[i] = (rand() % 2) == 0 ? -1 : 1; // Random direction
+      dx[i] = (rand() % 2) == 0 ? -run : run; // Random direction
+      dy[i] = (rand() % 2) == 0 ? -rise : rise; // Random direction
    }
 }
 
@@ -109,22 +110,22 @@ void drawScreen() {
 
    // Clear previous lines connecting the boxes
    for (i = 0; i < OBJECTS - 1; i++) {
-      len = snprintf(buffer, BUFFER_SIZE, "pixel %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0);
+      len = snprintf(buffer, BUFFER_SIZE, "line %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0);
       write(vga_fd, buffer, len);
    }
 
    // Clear the line connecting the last box to the first box
-   len = snprintf(buffer, BUFFER_SIZE, "pixel %d,%d %d,%d %x\n", prev_x[OBJECTS - 1], prev_y[OBJECTS - 1], prev_x[0], prev_y[0], 0);
+   len = snprintf(buffer, BUFFER_SIZE, "line %d,%d %d,%d %x\n", prev_x[OBJECTS - 1], prev_y[OBJECTS - 1], prev_x[0], prev_y[0], 0);
    write(vga_fd, buffer, len);
 
    // Draw new lines connecting the current boxes
    for (i = 0; i < OBJECTS - 1; i++) {
-      len = snprintf(buffer, BUFFER_SIZE, "pixel %d,%d %d,%d %x\n", x[i], y[i], x[i + 1], y[i + 1], WHITE);
+      len = snprintf(buffer, BUFFER_SIZE, "line %d,%d %d,%d %x\n", x[i], y[i], x[i + 1], y[i + 1], WHITE);
       write(vga_fd, buffer, len);
    }
 
    // Connect the last box to the first box
-   len = snprintf(buffer, BUFFER_SIZE, "pixel %d,%d %d,%d %x\n", x[OBJECTS - 1], y[OBJECTS - 1], x[0], y[0], WHITE);
+   len = snprintf(buffer, BUFFER_SIZE, "line %d,%d %d,%d %x\n", x[OBJECTS - 1], y[OBJECTS - 1], x[0], y[0], WHITE);
    write(vga_fd, buffer, len);
 
    // Update previous positions
@@ -137,6 +138,7 @@ void drawScreen() {
 void cleanup(int signum) {
    stop = 1;
    if (vga_fd >= 0) {
+      write(vga_fd, "clear\n", 6);
       close(vga_fd); // Close the file properly
    }
 }
