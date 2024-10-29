@@ -24,7 +24,7 @@
 volatile sig_atomic_t stop = 0;
 int vga_fd;       // pointer for vga device file
 struct timespec animation_time;
-volatile int frame_counter = 0;
+volatile int frame_count = 0;
 
 // Arrays to represent object properties
 int x[MAX_OBJECTS], y[MAX_OBJECTS]; // Position arrays
@@ -54,7 +54,7 @@ int main() {
    initializeObjects();  // Initialize objects positions and directions
 
    animation_time.tv_sec = 0;
-   animation_time.tv_nsec = 50000000L; // 500 ms
+   animation_time.tv_nsec = 10000000L; // 10 ms
    // Initial screen setup
    drawScreen();
 
@@ -62,7 +62,7 @@ int main() {
       check_input();    // Check for key and switch inputs
       updatePositions();  // Update the positions of the objects
       drawScreen();       // Draw the objects and lines
-      frame_counter++;
+      frame_count++;
       nanosleep(&animation_time, NULL);  // Sleep for specified time
    }
 
@@ -122,11 +122,11 @@ void initializeObjects() {
    }
 }
 
-// Clear previous boxes and lines, and draw new ones
+// Draw new screen layout
 void drawScreen() {
    char buffer[64];  // Buffer for commands to send to the VGA device
-   int i;
-
+   int i, char_x = 0, char_y = 0;
+   
    // Clear previous boxes
    for (i = 0; i < num_objects; i++) {
       // Clear the previous box only if the position has changed
@@ -143,25 +143,25 @@ void drawScreen() {
 
    // Clear previous lines connecting the boxes
    for (i = 0; i < num_objects - 1; i++) {
-      snprintf(buffer, sizeof(buffer), "pixel %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0); // Clear previous line
+      snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0); // Clear previous line
       write(vga_fd, buffer, sizeof(buffer));
    }
 
    // Clear the line connecting the last box to the first box
-   snprintf(buffer, sizeof(buffer), "pixel %d,%d %d,%d %x\n", prev_x[num_objects - 1], prev_y[num_objects - 1], prev_x[0], prev_y[0], 0); // Clear previous line from last to first box
+   snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", prev_x[num_objects - 1], prev_y[num_objects - 1], prev_x[0], prev_y[0], 0); // Clear previous line from last to first box
    write(vga_fd, buffer, sizeof(buffer));
 
    // Draw new lines connecting the current boxes
    for (i = 0; i < num_objects - 1; i++) {
       if (draw_lines) {
-         snprintf(buffer, sizeof(buffer), "pixel %d,%d %d,%d %x\n", x[i], y[i], x[i + 1], y[i + 1], WHITE); // Draw new line in WHITE
+         snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", x[i], y[i], x[i + 1], y[i + 1], WHITE); // Draw new line in WHITE
          write(vga_fd, buffer, sizeof(buffer));
       }
    }
 
    // Connect the last box to the first box
    if (draw_lines) {
-      snprintf(buffer, sizeof(buffer), "pixel %d,%d %d,%d %x\n", x[num_objects - 1], y[num_objects - 1], x[0], y[0], WHITE); // Draw line from last box to first box
+      snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", x[num_objects - 1], y[num_objects - 1], x[0], y[0], WHITE); // Draw line from last box to first box
       write(vga_fd, buffer, sizeof(buffer));
    }
 
@@ -170,9 +170,14 @@ void drawScreen() {
       prev_x[i] = x[i];
       prev_y[i] = y[i];
    }
+
+   // Clear previous frame counter text in the upper-left corner
+   // snprintf(buffer, sizeof(buffer), "text %d,%d              \n", char_x, char_y, clear_msg);
+   write(vga_fd, "erase\n", 6);
+
    // Draw frame counter in the upper-left corner
-   snprintf(buffer, sizeof(buffer), "text 5,5 Frame: %d\n", frame_counter); // Adjust position as needed
-   write(vga_fd, buffer, sizeof(buffer)); // Draw the text
+   snprintf(buffer, sizeof(buffer), "text %d,%d Frame: %d\n", char_x, char_y, frame_count);
+   write(vga_fd, buffer, sizeof(buffer));
 }
 
 void updatePositions() {
@@ -196,6 +201,7 @@ void cleanup(int signum) {
    stop = 1;
    if (vga_fd >= 0) {  // Close using vga_fd, not vga_file
       write(vga_fd, "clear\n", 6);
+      write(vga_fd, "erase\n", 6);
       close(vga_fd);
    }
 }

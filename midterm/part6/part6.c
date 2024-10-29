@@ -3,6 +3,7 @@
 #include <linux/fs.h>
 #include <linux/cdev.h>
 #include <linux/device.h>
+#include <linux/errno.h>
 #include <asm/io.h>
 #include <asm/uaccess.h>
 #include <linux/slab.h>
@@ -12,7 +13,8 @@
 #define SUCCESS 0
 #define VGA_DEV "video"
 #define VGA_BYTES 2		// number of bytes returned when read
-#define VGA_SIZE 256		// used for writing commands
+#define VGA_SIZE 128		// used for writing commands
+#define MSG_SIZE 16     // used to write strings onto screen
 #define STATUS_REG 0xFF20302C
 #define BUFFER_REG 0xFF203020
 #define STATUS_REGISTER_OFFSET 0x0000000C
@@ -45,6 +47,7 @@ void draw_line(int x1, int y1, int x2, int y2, short int color);
 void sync_vga(volatile int *pixel_ctrl_ptr);
 void draw_box(int x1, int y1, int x2, int y2, short int color);
 void erase(void);
+void text(int x, int y, const char *msg);
 
 static struct file_operations VGA_fops = {
 	.owner = THIS_MODULE,
@@ -113,14 +116,14 @@ static int __init start_video(void)
 		class_destroy(VGA_class);
 	}
    // Create virtual memory access to character buffer and controller
-   char_buffer = (volatile uint8_t *)ioremap_nocache(FPGA_CHAR_BASE, CHAR_COLS * CHAR_ROWS);
-   char_ctrl_base = (volatile int *)ioremap_nocache(CHAR_CTRL_BASE, 0x4);
-   if(!char_buffer || !char_ctrl_base) {
+   char_ctrl_ptr = (volatile int *)ioremap_nocache(CHAR_CTRL_BASE, 0x4);
+   char_buffer = (uint8_t *)ioremap_nocache(FPGA_CHAR_BASE, CHAR_COLS * CHAR_ROWS);
+   if(!char_buffer || !char_ctrl_ptr) {
       printk(KERN_ERR "Failed to map character buffer memory\n");
    }
 
-	// Erase the pixel buffer
-	clear_screen();
+	// Erase the pixel buffer and char buffer
+	clear_screen(); erase();
 	printk(KERN_INFO "VGA driver successfully added and initialized\n");
 	return 0;
 }
@@ -131,8 +134,8 @@ static void __exit stop_video(void)
    if(char_buffer) {
       iounmap(char_buffer);
    }
-   if(char_ctrl_base) {
-      iounmap(char_ctrl_base);
+   if(char_ctrl_ptr) {
+      iounmap(char_ctrl_ptr);
    }
    // Unmap pixel buffer and LW virtual memory (reverse order of mapping)
    if(pixel_buffer) {
@@ -175,18 +178,25 @@ void clear_screen()
 }
 /* Function to erase characters on screen */
 void erase() {
-   for (int i = 0; i < CHAR_COLS * CHAR_ROWS; i++) {
-      char_buffer[i] = 0;  // Set each character to blank
+   int i;
+   for (i = 0; i < CHAR_COLS * CHAR_ROWS; i++) {
+      char_buffer[i] = ' ';  // Set each character to blank
    }
    *char_ctrl_ptr = 1;
 }
 
 void text(int x, int y, const char *msg) {
-   int offset = y * CHAR_COLS + x;  // Calculate offset from (x, y) position
-   int i = 0;
+   int offset, i;
+   // Boundary Checks
+   if (x < 0 || x >= CHAR_COLS || y < 0 || y >= CHAR_ROWS) {
+      printk(KERN_ERR "Coordinates out of bounds: (%d, %d)\n", x, y);
+      return;
+   }
+   offset = y * CHAR_COLS + x;  // offset from (x, y) position
+   i = 0;
 
    while (msg[i] != '\0' && offset + i < CHAR_COLS * CHAR_ROWS) {
-      char_buffer[offset + i] = msg[i];  // Write each character to char_buffer
+      char_buffer[offset + i] = (uint8_t)msg[i];  // Write each character to char_buffer
       i++;
    }
    *char_ctrl_ptr = 1;
@@ -194,10 +204,7 @@ void text(int x, int y, const char *msg) {
 
 // Function to plot a pixel at (x, y) with color
 void plot_pixel(int x, int y, short int color)
-{
-   // Debugging output for current pixel coordinates
-   printk(KERN_DEBUG "Attempting to plot pixel at (%d, %d)", x, y);
-   
+{  
    // Adjusting bounds check to include 0
    if (x >= 0 && x < resolution_x && y >= 0 && y < resolution_y) {
       volatile short int * pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
@@ -322,8 +329,8 @@ static ssize_t VGA_device_read(struct file *filp, char *buffer, size_t length, l
 }
 
 static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t length, loff_t *offset) {
-   char vga_string[VGA_SIZE], msg[VGA_SIZE];
-   int x1, y1, x2, y2;
+   char vga_string[VGA_SIZE], msg[MSG_SIZE];
+   int x1, x2, y1, y2; 
    short int color;
 
    if (length > VGA_SIZE - 1) {
@@ -350,6 +357,11 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       erase();
       printk(KERN_INFO "Screen erased\n");
    }
+   // Check for "text" command
+   else if (sscanf(vga_string, "text %d,%d %[^\n]", &x1, &y1, msg) == 3) {
+      printk(KERN_INFO "Parsed text command: x=%d, y=%d, string=%s\n", x1, y1, msg);
+      text(x1, y1, msg); 
+   }
    // Check for box command
    else if (sscanf(vga_string, "box %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
       draw_box(x1, y1, x2, y2, color); // Pass the two corners and color to draw_box
@@ -360,13 +372,8 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       sync_vga(pixel_ctrl_ptr);
       printk(KERN_INFO "VGA sync complete\n");
    }
-   // Check for text command
-   else if (sscanf(vga_string, "text %d,%d %[^\n]", &x1, &y1, msg) == 3) {
-      printk(KERN_INFO "Parsed text command: x=%d, y=%d, string=%s\n", x, y, msg);
-      text(x, y, msg); 
-   }
-   // Check for line command
-   else if (sscanf(vga_string, "pixel %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
+   // Check for "line" command
+   else if (sscanf(vga_string, "line %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
       printk(KERN_INFO "Parsed pixel command: x1=%d, y1=%d, x2=%d, y2=%d, color=0x%04x\n", x1, y1, x2, y2, color);
       draw_line(x1, y1, x2, y2, color); 
    }

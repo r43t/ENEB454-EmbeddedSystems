@@ -12,8 +12,7 @@
 // Global variables
 volatile sig_atomic_t stop = 0;
 int vga_fd;             // address to store device file
-int x1, y1, x2, y2;     // Initial coordinates
-int x[2] = {0, 319}, y[2] = {0, 0};
+int x[2] = {0, 319}, y[2] = {0, 0}; // initial points
 
 // Function prototypes
 void cleanup(int signum);
@@ -56,25 +55,18 @@ int main()
    while (!stop)
    {
       // First, check boundary conditions before drawing
-      if (y1 >= 239) {
+      if (y[1] >= 239) {
          direction = -1; // Reverse direction to go up
-         y1 = 239; // Set to bottom boundary
-         y2 = 239; // Ensure line matches y2
-      } else if (y1 <= 0) {
-         direction = 1; // Reverse direction to go down
-         y1 = 0; // Set to upper boundary
-         y2 = 0; // Ensure line matches y2
+      } else if (y[1] <= 0) {
+         direction = 1; // Reverse direction to go down 
       }
-
-      // Clear the screen
-      write(vga_fd, "clear\n", 6);
 
       // Draw the line
       set_pixel();
       
       // Update position
-      y1 += direction; // Move the line up or down
-      y2 += direction;
+      y[0] += direction; // Move the line up or down
+      y[1] += direction;
 
       // Sync with VGA controller
       write(vga_fd, "sync\n", 5);

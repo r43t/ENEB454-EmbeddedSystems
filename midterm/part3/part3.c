@@ -303,8 +303,8 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
 	}
    // Check for "pixel" command
 	else if (sscanf(vga_string, "pixel %d,%d %hx", &x1, &y1, &color) == 3) {
-		printk(KERN_INFO "Parsed pixel command: x=%d, y=%d, color=0x%04x\n", x, y, color);
-		plot_pixel(x, y, color); 
+		printk(KERN_INFO "Parsed pixel command: x=%d, y=%d, color=0x%04x\n", x1, y1, color);
+		plot_pixel(x1, y1, color); 
 	}
 	else {
 		printk(KERN_ERR "Invalid command: %s\n", vga_string);
