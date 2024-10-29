@@ -113,9 +113,9 @@ static int __init start_video(void)
 		class_destroy(VGA_class);
 	}
    // Create virtual memory access to character buffer and controller
+   char_ctrl_ptr = (volatile int *)ioremap_nocache(CHAR_CTRL_BASE, 0x4);
    char_buffer = (volatile uint8_t *)ioremap_nocache(FPGA_CHAR_BASE, CHAR_COLS * CHAR_ROWS);
-   char_ctrl_base = (volatile int *)ioremap_nocache(CHAR_CTRL_BASE, 0x4);
-   if(!char_buffer || !char_ctrl_base) {
+   if(!char_buffer || !char_ctrl_ptr) {
       printk(KERN_ERR "Failed to map character buffer memory\n");
    }
 
@@ -131,8 +131,8 @@ static void __exit stop_video(void)
    if(char_buffer) {
       iounmap(char_buffer);
    }
-   if(char_ctrl_base) {
-      iounmap(char_ctrl_base);
+   if(char_ctrl_ptr) {
+      iounmap(char_ctrl_ptr);
    }
    // Unmap pixel buffer and LW virtual memory (reverse order of mapping)
    if(pixel_buffer) {
@@ -157,11 +157,11 @@ static void __exit stop_video(void)
 /* Get the screen dimensions from the pixel buffer */
 void get_screen_specs (volatile int * pixel_ctrl_ptr) 
 {
-	int resolution = *(pixel_ctrl_ptr + 2);  // Assuming pixel_ctrl_ptr + 2 has resolution info
+	int resolution = *(pixel_ctrl_ptr + 2);
    resolution_x = resolution & 0xFFFF;
    resolution_y = (resolution >> 16) & 0xFFFF;
 
-   printk(KERN_INFO "get_screen_specs: Resolution_x=%d, Resolution_y=%d\n", resolution_x, resolution_y);
+   printk(KERN_INFO "Resolution_x=%d, Resolution_y=%d\n", resolution_x, resolution_y);
 }
 /* Clear the screen */
 void clear_screen() 
@@ -200,7 +200,8 @@ void plot_pixel(int x, int y, short int color)
    
    // Adjusting bounds check to include 0
    if (x >= 0 && x < resolution_x && y >= 0 && y < resolution_y) {
-      volatile short int * pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
+      // volatile short int * pixel_address = (volatile short int *)(pixel_buffer + (y * 1280) + (x << 1));
+      \volatile short int * pixel_address = (volatile short int *)(pixel_buffer + (y << 10) + (x << 1));
       *pixel_address = color;
    } else {
       printk(KERN_ERR "Error. Coordinates are out of bounds: (%d, %d)", x, y);
@@ -248,31 +249,15 @@ void draw_line(int x1, int y1, int x2, int y2, short int color) {
 
    // Swap coordinates if the line is steep
    if (is_steep) {
-      temp = x1;
-      x1 = y1;
-      y1 = temp;
-      temp = x2;
-      x2 = y2;
-      y2 = temp;
+      temp = x1; x1 = y1; y1 = temp; temp = x2; x2 = y2; y2 = temp;
    }
-
    // Making sure that x1 < x2
    if (x1 > x2) {
-      temp = x1;
-      x1 = x2;
-      x2 = temp;
-      temp = y1;
-      y1 = y2;
-      y2 = temp;
+      temp = x1; x1 = x2; x2 = temp; temp = y1; y1 = y2; y2 = temp;
    }
-
-   delta_x = x2 - x1;
-   delta_y = abs(y2 - y1);
-   err = delta_x / 2;
+   delta_x = x2 - x1; delta_y = abs(y2 - y1); err = delta_x / 2;
    y_step = (y1 < y2) ? 1 : -1;
-
    y = y1;
-
    for (x = x1; x <= x2; x++) {
       if (is_steep) {
          plot_pixel(y, x, color);  // If the line is steep, swap x and y for plotting
