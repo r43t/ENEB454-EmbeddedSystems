@@ -54,7 +54,7 @@ int main() {
    initializeObjects();  // Initialize objects positions and directions
 
    animation_time.tv_sec = 0;
-   animation_time.tv_nsec = 10000000L; // 10 ms
+   animation_time.tv_nsec = 30000000L; // 30 ms
    // Initial screen setup
    drawScreen();
 

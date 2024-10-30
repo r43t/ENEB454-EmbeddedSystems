@@ -47,7 +47,7 @@ void draw_line(int x1, int y1, int x2, int y2, short int color);
 void sync_vga(volatile int *pixel_ctrl_ptr);
 void draw_box(int x1, int y1, int x2, int y2, short int color);
 void erase(void);
-void text(int x, int y, const char *msg);
+void text(int x, int y, char *msg);
 
 static struct file_operations VGA_fops = {
 	.owner = THIS_MODULE,
@@ -185,17 +185,17 @@ void erase() {
    *char_ctrl_ptr = 1;
 }
 
-void text(int x, int y, const char *msg) {
+void text(int x, int y, char *msg) {
    int offset, i;
    // Boundary Checks
    if (x < 0 || x >= CHAR_COLS || y < 0 || y >= CHAR_ROWS) {
       printk(KERN_ERR "Coordinates out of bounds: (%d, %d)\n", x, y);
       return;
    }
-   offset = y * CHAR_COLS + x;  // offset from (x, y) position
+   offset = (y << 7) + x;  // offset from (x, y) position
    i = 0;
 
-   while (msg[i] != '\0' && offset + i < CHAR_COLS * CHAR_ROWS) {
+   while (msg[i] != '\0') {
       char_buffer[offset + i] = (uint8_t)msg[i];  // Write each character to char_buffer
       i++;
    }
@@ -358,9 +358,9 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       printk(KERN_INFO "Screen erased\n");
    }
    // Check for "text" command
-   else if (sscanf(vga_string, "text %d,%d %[^\n]", &x1, &y1, msg) == 3) {
+   else if (sscanf(vga_string, "text %d,%d %s", &x1, &y1, msg) == 3) {
       printk(KERN_INFO "Parsed text command: x=%d, y=%d, string=%s\n", x1, y1, msg);
-      text(x1, y1, msg); 
+      text(x1, y1, msg);
    }
    // Check for "box" command
    else if (sscanf(vga_string, "box %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
