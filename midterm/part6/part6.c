@@ -362,7 +362,7 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       printk(KERN_INFO "Parsed text command: x=%d, y=%d, string=%s\n", x1, y1, msg);
       text(x1, y1, msg); 
    }
-   // Check for box command
+   // Check for "box" command
    else if (sscanf(vga_string, "box %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
       draw_box(x1, y1, x2, y2, color); // Pass the two corners and color to draw_box
       printk(KERN_INFO "Box drawn from (%d, %d) to (%d, %d) with color 0x%x\n", x1, y1, x2, y2, color);
