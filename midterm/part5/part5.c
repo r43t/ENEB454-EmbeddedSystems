@@ -96,12 +96,12 @@ void check_input() {
       }
       if (key_state[0] & 0x4 && num_objects + 1 <= MAX_OBJECTS) { // KEY2
          num_objects += 1; // Increase objects
-         // write(vga_fd, "clear\n", 6);  
+         write(vga_fd, "clear\n", 6);  
          // initializeObjects();       // Reinitialize boxes after clearing screen 
       }
       if (key_state[0] & 0x8 && num_objects > 1) {    // KEY3
          num_objects -= 1; // Decrease objects
-         // write(vga_fd, "clear\n", 6);
+         write(vga_fd, "clear\n", 6);
          // initializeObjects();
       }
       // Check SW state to toggle line drawing

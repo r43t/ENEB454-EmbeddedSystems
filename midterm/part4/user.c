@@ -50,8 +50,8 @@ int main() {
    drawScreen();     // draw boxes and lines
 
    while (!stop) {
-      updatePositions();  // Update the positions of the objects
-      drawScreen();       // Draw the objects and lines
+      updatePositions();  // Update the positions of the boxes
+      drawScreen();       // Draw new boxes and lines
       usleep(50000);      // Sleep to control animation speed
    }
 
