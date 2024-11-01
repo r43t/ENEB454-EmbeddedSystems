@@ -23,23 +23,23 @@
 #define CHAR_COLS 80
 #define CHAR_ROWS 60
 
-// Global Variables needed to use the pixel buffer
+// Global Variables needed to use pixel buffer, character buffer
 void *LW_virtual;					// used to access FPGA light-weight bridge
 volatile int * pixel_ctrl_ptr;	// virtual address of pixel buffer controller
 int pixel_buffer;	            // used for virtual address of pixel buffer
 volatile int * char_ctrl_ptr;
 volatile uint8_t * char_buffer;
 int resolution_x, resolution_y;	// VGA screen size
-
+// Data Structures for VGA device driver
 static dev_t VGA_dev_no = 0;
 static struct cdev *VGA_cdev = NULL;
 static struct class *VGA_class = NULL;
-
-// Function Prototypes needed for character device drivers
+// Function Prototypes for Character Device Driver
 static int VGA_device_open (struct inode *, struct file *);
 static int VGA_device_release (struct inode *, struct file *);
 static ssize_t VGA_device_read (struct file *, char *, size_t, loff_t *);
 static ssize_t VGA_device_write(struct file *, const char *, size_t, loff_t *);
+// Function Prototypes for User Programs
 void plot_pixel(int x, int y, short int color);
 void get_screen_specs (volatile int * pixel_ctrl_ptr);
 void clear_screen(void);
@@ -213,7 +213,7 @@ void plot_pixel(int x, int y, short int color)
       printk(KERN_ERR "Error. Coordinates are out of bounds: (%d, %d)", x, y);
    }
 }
-// Function to sync driver with VGA controller
+/* Function to sync driver with VGA controller */
 void sync_vga(volatile int *pixel_ctrl_ptr) 
 {
    // Write 1 to Buffer register (assume pixel_ctrl_ptr points to the controller base)
@@ -226,7 +226,7 @@ void sync_vga(volatile int *pixel_ctrl_ptr)
    // Finish statement
    printk(KERN_INFO "Synchronized with VGA controller\n");
 }
-
+/* Function to draw box */
 void draw_box(int x1, int y1, int x2, int y2, short int color) {
    int min_x, min_y, max_x, max_y, i, j;
 
@@ -246,7 +246,6 @@ void draw_box(int x1, int y1, int x2, int y2, short int color) {
       }
    }
 }
-
 // Function to draw line between two points
 void draw_line(int x1, int y1, int x2, int y2, short int color) {
    int delta_x, delta_y, err, y_step, x, y, temp;

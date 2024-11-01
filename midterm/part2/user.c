@@ -15,7 +15,6 @@ int vga_fd;
 
 // Function to send a pixel command to the VGA device
 void set_pixel(int x1, int y1, int x2, int y2, unsigned int color) {
-   FILE *vga_file = fopen(VGA_DEVICE, "w");
    char buffer[BUFFER_SIZE];
    int len;
 
