@@ -124,14 +124,14 @@ void check_input() {
 
 			if (key_state[0] & 0x8) {    // KEY3 press (swap)
          	pointer = 1;			// flip pointer to other value
-				if (key_state[0] & 0x1) {     // KEY0 press (confirm)
-					sprintf(pow, "%d", power);  // Convert integer to string
-					sprintf(ang, "%d", angle);  // Convert integer to string
-					write_text(11, 20, pow);
-					write_text(11, 21, ang);
-					write_text(157, 0, ready);
-					break;
-      		}
+			}
+			else if (key_state[0] & 0x1) {     // KEY0 press (confirm)
+				sprintf(pow, "%d", power);  // Convert integer to string
+				sprintf(ang, "%d", angle);  // Convert integer to string
+				write_text(11, 20, pow);
+				write_text(11, 21, ang);
+				write_text(157, 0, ready);
+				break;
       	}
 			usleep(100000);  // delay for debouncing
 		}

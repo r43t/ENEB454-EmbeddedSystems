@@ -19,6 +19,7 @@
 #define WHITE 0xFFFF
 #define BLUE 0x001F
 #define MAGENTA 0x1F1F
+#define BLACK 0x0000
 
 // Global variables
 volatile sig_atomic_t stop = 0;
@@ -97,12 +98,12 @@ void check_input() {
       if (key_state[0] & 0x4 && num_objects + 1 <= MAX_OBJECTS) { // KEY2
          num_objects += 1; // Increase objects
          write(vga_fd, "clear\n", 6);  
-         // initializeObjects();       // Reinitialize boxes after clearing screen 
+         initializeObjects();       // Reinitialize boxes after clearing screen 
       }
       if (key_state[0] & 0x8 && num_objects > 1) {    // KEY3
          num_objects -= 1; // Decrease objects
          write(vga_fd, "clear\n", 6);
-         // initializeObjects();
+         initializeObjects();
       }
       // Check SW state to toggle line drawing
       draw_lines = (sw_state > 0) ? false : true; // Turn off line if any switch is on
@@ -118,12 +119,9 @@ void drawScreen() {
 
    // Clear previous boxes
    for (i = 0; i < num_objects; i++) {
-      // Clear the previous box only if the position has changed
-      if (x[i] != prev_x[i] || y[i] != prev_y[i]) {
-         // Clear previous box
-         snprintf(buffer, sizeof(buffer), "box %d,%d %d,%d %x\n", prev_x[i] - 1, prev_y[i] - 1, prev_x[i] + 1, prev_y[i] + 1, 0); // Color 0 for clearing
-         write(vga_fd, buffer, sizeof(buffer));
-      }
+      // Clear previous box
+      snprintf(buffer, sizeof(buffer), "box %d,%d %d,%d %x\n", prev_x[i] - 1, prev_y[i] - 1, prev_x[i] + 1, prev_y[i] + 1, 0); // 0 = Black color
+      write(vga_fd, buffer, sizeof(buffer));
 
       // Draw the new box
       snprintf(buffer, sizeof(buffer), "box %d,%d %d,%d %x\n", x[i] - 1, y[i] - 1, x[i] + 1, y[i] + 1, colors[i]); // Draw with the assigned color
@@ -132,12 +130,12 @@ void drawScreen() {
 
    // Clear previous lines connecting the boxes
    for (i = 0; i < num_objects - 1; i++) {
-      snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0); // Clear previous line
+      snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", prev_x[i], prev_y[i], prev_x[i + 1], prev_y[i + 1], 0);
       write(vga_fd, buffer, sizeof(buffer));
    }
 
    // Clear the line connecting the last box to the first box
-   snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", prev_x[num_objects - 1], prev_y[num_objects - 1], prev_x[0], prev_y[0], 0); // Clear previous line from last to first box
+   snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", prev_x[num_objects - 1], prev_y[num_objects - 1], prev_x[0], prev_y[0], 0);
    write(vga_fd, buffer, sizeof(buffer));
 
    // Draw new lines connecting the current boxes
@@ -150,7 +148,7 @@ void drawScreen() {
 
    // Connect the last box to the first box
    if (draw_lines) {
-      snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", x[num_objects - 1], y[num_objects - 1], x[0], y[0], WHITE); // Draw line from last box to first box
+      snprintf(buffer, sizeof(buffer), "line %d,%d %d,%d %x\n", x[num_objects - 1], y[num_objects - 1], x[0], y[0], WHITE);
       write(vga_fd, buffer, sizeof(buffer));
    }
 

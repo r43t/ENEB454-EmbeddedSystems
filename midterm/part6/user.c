@@ -63,7 +63,8 @@ int main() {
       updatePositions();  // Update the positions of the objects
       drawScreen();       // Draw the objects and lines
       frame_count++;
-      nanosleep(&animation_time, NULL);  // Sleep for specified time
+      write(vga_fd, "sync\n", 5);
+      // nanosleep(&animation_time, NULL);  // Sleep for specified time
    }
 
    cleanup(0);  // Cleanup and show cursor

@@ -52,7 +52,7 @@ int main() {
    while (!stop) {
       updatePositions();  // Update the positions of the boxes
       drawScreen();       // Draw new boxes and lines
-      usleep(50000);      // Sleep to control animation speed
+      usleep(30000);      // Sleep to control animation speed
    }
 
    cleanup(0);  // Cleanup and show cursor
