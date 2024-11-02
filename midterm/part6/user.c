@@ -172,7 +172,6 @@ void drawScreen() {
    }
 
    // Clear previous frame counter text in the upper-left corner
-   // snprintf(buffer, sizeof(buffer), "text %d,%d              \n", char_x, char_y, clear_msg);
    write(vga_fd, "erase\n", 6);
 
    // Draw frame counter in the upper-left corner

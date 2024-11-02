@@ -186,17 +186,16 @@ void erase() {
 }
 
 void text(int x, int y, char *msg) {
-   int offset, i;
+   int offset, i = 0;
    // Boundary Checks
    if (x < 0 || x >= CHAR_COLS || y < 0 || y >= CHAR_ROWS) {
       printk(KERN_ERR "Coordinates out of bounds: (%d, %d)\n", x, y);
       return;
    }
-   offset = (y << 7) + x;  // offset from (x, y) position
-   i = 0;
+   offset = (y * 128) + x;  // offset from (x, y) position
 
    while (msg[i] != '\0') {
-      char_buffer[offset + i] = (uint8_t)msg[i];  // Write each character to char_buffer
+      char_buffer[offset + i] = (uint8_t)msg[i];  // Write each character to char buffer
       i++;
    }
    *char_ctrl_ptr = 1;
@@ -254,34 +253,22 @@ void draw_line(int x1, int y1, int x2, int y2, short int color) {
 
    // Swap coordinates if the line is steep
    if (is_steep) {
-      temp = x1;
-      x1 = y1;
-      y1 = temp;
-      temp = x2;
-      x2 = y2;
-      y2 = temp;
+      temp = x1; x1 = y1; y1 = temp;
+      temp = x2; x2 = y2; y2 = temp;
    }
-
    // Making sure that x1 < x2
    if (x1 > x2) {
-      temp = x1;
-      x1 = x2;
-      x2 = temp;
-      temp = y1;
-      y1 = y2;
-      y2 = temp;
+      temp = x1; x1 = x2; x2 = temp;
+      temp = y1; y1 = y2; y2 = temp;
    }
-
-   delta_x = x2 - x1;
-   delta_y = abs(y2 - y1);
+   delta_x = x2 - x1; delta_y = abs(y2 - y1);
    err = delta_x / 2;
    y_step = (y1 < y2) ? 1 : -1;
-
    y = y1;
 
    for (x = x1; x <= x2; x++) {
       if (is_steep) {
-         plot_pixel(y, x, color);  // If the line is steep, swap x and y for plotting
+         plot_pixel(y, x, color);  // swap x and y if line is steep
       } else {
          plot_pixel(x, y, color);  // If not, plot normally
       }
@@ -351,7 +338,7 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       clear_screen();  
       printk(KERN_INFO "Screen cleared\n");
    }
-   // Check for "sync" command
+   // Check for "erase" command
    else if (strncmp(vga_string, "erase", 5) == 0) {
       erase();
       printk(KERN_INFO "Screen erased\n");
@@ -376,7 +363,7 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       printk(KERN_INFO "Parsed pixel command: x1=%d, y1=%d, x2=%d, y2=%d, color=0x%04x\n", x1, y1, x2, y2, color);
       draw_line(x1, y1, x2, y2, color); 
    }
-   // Check for pixel command
+   // Check for "pixel" command
    else if (sscanf(vga_string, "pixel %d,%d %hx", &x1, &y1, &color) == 3) {
       printk(KERN_INFO "Parsed pixel command: x=%d, y=%d, color=0x%04x\n", x1, y1, color);
       plot_pixel(x1, y1, color); 
