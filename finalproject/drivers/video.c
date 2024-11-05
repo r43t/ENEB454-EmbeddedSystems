@@ -284,7 +284,7 @@ void draw_line(int x1, int y1, int x2, int y2, short int color) {
       temp = y1; y1 = y2; y2 = temp;
    }
 
-   delta_x = x2 - x1; delta_y = abs(y2 - y1);
+   delta_x = x2 - x1; delta_y = abs(y2 - y1);   // delta variables initialized
    err = delta_x / 2;               // calculate error variable
    y_step = (y1 < y2) ? 1 : -1;
    y = y1;
@@ -359,7 +359,27 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       clear_screen();  
       printk(KERN_INFO "Screen cleared\n");
    }
+   // Check for "pixel" command
+   else if (sscanf(vga_string, "pixel %d,%d %hx", &x1, &y1, &color) == 3) {
+      printk(KERN_INFO "Parsed pixel command: x=%d, y=%d, color=0x%04x\n", x1, y1, color);
+      plot_pixel(x1, y1, color); 
+   }
+   // Check for "line" command
+   else if (sscanf(vga_string, "line %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
+      printk(KERN_INFO "Parsed line command: x1=%d, y1=%d, x2=%d, y2=%d, color=0x%04x\n", x1, y1, x2, y2, color);
+      draw_line(x1, y1, x2, y2, color); 
+   }
    // Check for "sync" command
+   else if (strncmp(vga_string, "sync", 4) == 0) {
+      sync_vga(pixel_ctrl_ptr);
+      printk(KERN_INFO "VGA sync complete\n");
+   }
+   // Check for "box" command
+   else if (sscanf(vga_string, "box %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
+      draw_box(x1, y1, x2, y2, color); // Pass the two corners and color to draw_box
+      printk(KERN_INFO "Box drawn from (%d, %d) to (%d, %d) with color 0x%x\n", x1, y1, x2, y2, color);
+   } 
+   // Check for "erase" command
    else if (strncmp(vga_string, "erase", 5) == 0) {
       erase();
       printk(KERN_INFO "Screen erased\n");
@@ -369,30 +389,10 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
       printk(KERN_INFO "Parsed text command: x=%d, y=%d, string=%s\n", x1, y1, msg);
       text(x1, y1, msg);
    }
-   // Check for "box" command
-   else if (sscanf(vga_string, "box %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
-      draw_box(x1, y1, x2, y2, color); // Pass the two corners and color to draw_box
-      printk(KERN_INFO "Box drawn from (%d, %d) to (%d, %d) with color 0x%x\n", x1, y1, x2, y2, color);
-   }
    // Check for "ball" command
    else if (sscanf(vga_string, "ball %d,%d %d %hx", &x1, &y1, &diam, &color) == 4) {
       printk(KERN_INFO "%d pixel ball drawn at (%d, %d) with color 0x%x\n", diam, x1, y1, color);
       draw_ball(x1, y1, diam, color); 
-   }
-   // Check for "sync" command
-   else if (strncmp(vga_string, "sync", 4) == 0) {
-      sync_vga(pixel_ctrl_ptr);
-      printk(KERN_INFO "VGA sync complete\n");
-   }
-   // Check for "line" command
-   else if (sscanf(vga_string, "line %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
-      printk(KERN_INFO "Parsed line command: x1=%d, y1=%d, x2=%d, y2=%d, color=0x%04x\n", x1, y1, x2, y2, color);
-      draw_line(x1, y1, x2, y2, color); 
-   }
-   // Check for "pixel" command
-   else if (sscanf(vga_string, "pixel %d,%d %hx", &x1, &y1, &color) == 3) {
-      printk(KERN_INFO "Parsed pixel command: x=%d, y=%d, color=0x%04x\n", x1, y1, color);
-      plot_pixel(x1, y1, color); 
    }
    else {
       printk(KERN_ERR "Invalid command: %s\n", vga_string);

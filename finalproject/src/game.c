@@ -19,7 +19,7 @@
 #define VGA_DEVICE "/dev/video"
 #define MAX_POINTS 100
 #define BUFFER_SIZE 64
-#define WALL_HEIGHT 100
+#define WALL_HEIGHT 239
 
 // Global Variables
 int vga_fd;       						// pointer for vga device file
@@ -288,7 +288,7 @@ void drawScreen() {
    draw_clouds(BLUE);		// Grey clounds
 	draw_mountains(WHITE);
 	// draw wall
-   draw_wall(159, 239, 0xB222);
+   draw_wall(300, 239, RED);
 	// draw cannon
 	draw_cannon(user_angle);
 	// provide instructions
