@@ -15,8 +15,6 @@
 #define VGA_BYTES 2		// number of bytes returned when read
 #define VGA_SIZE 128		// used for writing commands
 #define MSG_SIZE 16     // used to write strings onto screen
-#define STATUS_REG 0xFF20302C
-#define BUFFER_REG 0xFF203020
 #define STATUS_REGISTER_OFFSET 0x0000000C
 #define CHAR_CTRL_BASE 0xFF203030
 #define FPGA_CHAR_BASE 0xC9000000
@@ -121,9 +119,9 @@ static int __init start_video(void)
    if(!char_buffer || !char_ctrl_ptr) {
       printk(KERN_ERR "Failed to map character buffer memory\n");
    }
-
 	// Erase the pixel buffer and char buffer
-	clear_screen(); erase();
+	clear_screen(); 
+   erase();
 	printk(KERN_INFO "VGA driver successfully added and initialized\n");
 	return 0;
 }
