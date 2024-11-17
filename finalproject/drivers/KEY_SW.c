@@ -277,8 +277,8 @@ static ssize_t SW_device_write(struct file *filp, const char *buffer, size_t len
 
 	if (SW_string[0] == '-')
 	{
-		printk (KERN_ERR "Intel FPGA sample device driver\n");
-		printk (KERN_ERR "Returns: HHH, where 0 <= H <= F\n");
+		printk(KERN_ERR "Intel FPGA sample device driver\n");
+		printk(KERN_ERR "Returns: HHH, where 0 <= H <= F\n");
 	}
 	return length;	
 }

@@ -8,6 +8,7 @@
 #include <asm/uaccess.h>
 #include <linux/slab.h>
 #include <linux/interrupt.h>
+
 #include "address_map_arm.h"
 
 #define SUCCESS 0
@@ -28,8 +29,9 @@ void *LW_virtual;					// used to access FPGA light-weight bridge
 volatile int * pixel_ctrl_ptr;	// virtual address of pixel buffer controller
 int pixel_buffer;	            // used for virtual address of pixel buffer
 volatile int * char_ctrl_ptr;
-volatile uint8_t * char_buffer;
+volatile uint8_t * char_buffer; // volatile uint8_t char buffer;
 int resolution_x, resolution_y;	// VGA screen size
+
 // Data Structures for VGA device driver
 static dev_t VGA_dev_no = 0;
 static struct cdev *VGA_cdev = NULL;
@@ -190,19 +192,25 @@ void clear_screen()
    }
 }
 /* Function to erase characters on screen */
-void erase() {
-   int i;
-   for (i = 0; i < CHAR_COLS * CHAR_ROWS; i++) {
-      char_buffer[i] = ' ';  // Set each character to blank
+void erase(void) {
+   int x, y;
+   
+   // Clear the entire character buffer with spaces (ASCII 0x20)
+   for (x = 0; x < CHAR_COLS; x++) {
+      for (y = 0; y < CHAR_ROWS; y++) {
+         char_buffer[(y << 7) + x] = 0x20;
+      }
    }
-   *char_ctrl_ptr = 1;
+
+   *char_ctrl_ptr = 1;     // Signal buffer update
+   printk(KERN_INFO "Character buffer erased\n");
 }
 /* Function to write a string at (x,y) */
 void text(int x, int y, char *msg) {
    int offset, i;
    // Boundary Checks
    if (x < 0 || x >= CHAR_COLS || y < 0 || y >= CHAR_ROWS) {
-      printk(KERN_ERR "Coordinates out of bounds: (%d, %d)\n", x, y);
+      printk(KERN_ERR "Coordinates for text out of bounds: (%d, %d)\n", x, y);
       return;
    }
    offset = (y << 7) + x;  // offset from (x, y) position
@@ -240,7 +248,7 @@ void draw_box(int x1, int y1, int x2, int y2, short int color) {
       // Loop to plot the box
       for (j = min_y; j <= max_y; j++) {
          for (i = min_x; i <= max_x; i++) {
-               plot_pixel(i, j, color);
+            plot_pixel(i, j, color);
          }
       }
    }
@@ -378,7 +386,7 @@ static ssize_t VGA_device_write(struct file *filp, const char *buffer, size_t le
    else if (sscanf(vga_string, "box %d,%d %d,%d %hx", &x1, &y1, &x2, &y2, &color) == 5) {
       draw_box(x1, y1, x2, y2, color); // Pass the two corners and color to draw_box
       printk(KERN_INFO "Box drawn from (%d, %d) to (%d, %d) with color 0x%x\n", x1, y1, x2, y2, color);
-   } 
+   }
    // Check for "erase" command
    else if (strncmp(vga_string, "erase", 5) == 0) {
       erase();

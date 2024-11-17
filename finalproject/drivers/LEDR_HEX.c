@@ -232,17 +232,17 @@ static int HEX_device_release(struct inode *inode, struct file *file)
  *    --, which causes usage info to be printed, or
  *    -r HHHH HHHHHHHH, which sends raw hexadecimal data to the hex displays, or
  *    DDDDDD, where each D represents a decimal digit */
-static ssize_t HEX_device_write(struct file *filp, const char *buffer, size_t length, 
-	loff_t *offset)
+//TODO 4: Write to the HEX driver
+static ssize_t HEX_device_write(struct file *filp, const char *buffer, size_t length, loff_t *offset)
 {
-	char HEX_string[HEX_SIZE + 1];  // extra byte for NULL terminator
-   unsigned d5, d4, d3, d2, d1, d0;
-   unsigned H4, H8;
+   char HEX_string[HEX_SIZE + 1];  // extra byte for NULL terminator
+   unsigned d5, d4, d3, d2, d1, d0;  // decimal digits
+   unsigned H4, H8;  // raw hexadecimal values
    size_t bytes;
    int i, help = 0, raw = 0, error = 0;
 
    // Limit the length of the input to HEX_SIZE
-   bytes = (length < HEX_SIZE) ? length : HEX_SIZE;
+   bytes = length < HEX_SIZE ? length : HEX_SIZE;
 
    // Copy the data from the user space
    if (copy_from_user(HEX_string, buffer, bytes) != 0) {
@@ -252,51 +252,42 @@ static ssize_t HEX_device_write(struct file *filp, const char *buffer, size_t le
 
    HEX_string[bytes] = '\0';  // NULL-terminate the string
 
-   // Check for the help or raw commands
-   if (HEX_string[0] == '-') {
-      if (HEX_string[1] == '-' && strlen(HEX_string) == 2) {
-         help = 1;
-      } else if (HEX_string[1] == 'r' && strlen(HEX_string) == 12) {
-         raw = 1;
-      }
+   // Check for the help command "--"
+   if (strcmp(HEX_string, "--") == 0) {
+      printk(KERN_INFO "/dev/%s: Usage:\n", HEX_DEV);
+      printk(KERN_INFO "/dev/%s: -- for help\n", HEX_DEV);
+      printk(KERN_INFO "/dev/%s: -r HHHH HHHHHHHH for raw hex\n", HEX_DEV);
+      printk(KERN_INFO "/dev/%s: DDDDDD to display decimal digits\n", HEX_DEV);
+      return bytes;
    }
 
-   if (help) {
-      // Display usage information
-      printk(KERN_INFO "Usage: -- for help, -r HHHH HHHHHHHH for raw hex, or DDDDDD for decimal input.\n");
-   } 
-   else if (raw) {
-      // Parse raw hex values for the displays
-      if (sscanf(HEX_string + 3, "%4x %8x", &H4, &H8) == 2) {
-         *HEX5_HEX4_ptr = H4;  // Set HEX5-4 displays
-         *HEX3_HEX0_ptr = H8;  // Set HEX3-0 displays
-         printk(KERN_INFO "/dev/%s: raw HEX set to %04X %08X\n", HEX_DEV, H4, H8);
-      } else {
-         printk(KERN_ERR "/dev/%s: invalid raw hex input %s\n", HEX_DEV, HEX_string);
-         return -EINVAL;  // Return error if invalid
-      }
-   } else {
-      // Assume the input is a string of 6 decimal digits
-      for (i = 0; i < 6; i++) {
-         if (HEX_string[i] < '0' || HEX_string[i] > '9') {
-            error = 1;
-            break;
-         }
-      }
-
-      if (!error) {
-         sscanf(HEX_string, "%1u%1u%1u%1u%1u%1u", &d5, &d4, &d3, &d2, &d1, &d0);
-         *HEX5_HEX4_ptr = (seg7[d5] << 8) | seg7[d4];  // HEX5 and HEX4
-         *HEX3_HEX0_ptr = (seg7[d3] << 24) | (seg7[d2] << 16) | (seg7[d1] << 8) | seg7[d0];  // HEX3-HEX0
-         printk(KERN_INFO "/dev/%s: decimal digits set to %d%d%d%d%d%d\n", HEX_DEV, d5, d4, d3, d2, d1, d0);
-      } else {
-         printk(KERN_ERR "/dev/%s: bad argument %s\n", HEX_DEV, HEX_string);
+   // Check for the raw command "-r"
+   if (strncmp(HEX_string, "-r", 2) == 0) {
+      raw = sscanf(HEX_string + 3, "%4x %8x", &H4, &H8);
+      if (raw != 2) {
+         printk(KERN_ERR "/dev/%s: Invalid raw input\n", HEX_DEV);
          return -EINVAL;
       }
+      *HEX5_HEX4_ptr = H4;  // Display raw data on HEX5 and HEX4
+      *HEX3_HEX0_ptr = H8;  // Display raw data on HEX3 to HEX0
+      printk(KERN_INFO "/dev/%s: Raw data set: %04X %08X\n", HEX_DEV, H4, H8);
+      return bytes;
    }
 
-   return length;  // Return the number of bytes written
+   // Default to processing decimal digits (DDD DDD)
+   if (strlen(HEX_string) != 6 || sscanf(HEX_string, "%1u%1u%1u%1u%1u%1u", &d5, &d4, &d3, &d2, &d1, &d0) != 6) {
+      printk(KERN_ERR "/dev/%s: Invalid decimal input\n", HEX_DEV);
+      return -EINVAL;
+   }
+
+   // Map the digits to the seven-segment display
+   *HEX5_HEX4_ptr = (seg7[d5] << 8) | seg7[d4];  // HEX5 and HEX4
+   *HEX3_HEX0_ptr = (seg7[d3] << 24) | (seg7[d2] << 16) | (seg7[d1] << 8) | seg7[d0];  // HEX3 to HEX0
+
+   printk(KERN_INFO "/dev/%s: Display set to %s\n", HEX_DEV, HEX_string);
+   return bytes;
 }
+
 //END TODO 4 
 
 MODULE_LICENSE("GPL");

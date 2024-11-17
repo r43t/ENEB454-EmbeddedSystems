@@ -175,12 +175,16 @@ void clear_screen()
    }
 }
 /* Function to erase characters on screen */
-void erase() {
-   int i;
-   for (i = 0; i < CHAR_COLS * CHAR_ROWS; i++) {
-      char_buffer[i] = ' ';  // Set each character to blank
+void erase(void) {
+   int x, y;
+   char msg[1] = " ";
+   // Clear the entire character buffer with spaces
+   for (x = 0; x < 80; x++) {
+      for (y = 0; y < 60; y++) {
+         text(x, y, msg); // Write a space 
+      }
    }
-   *char_ctrl_ptr = 1;
+   *char_ctrl_ptr = 1; // Signal buffer update
 }
 
 void text(int x, int y, char *msg) {
