@@ -15,15 +15,6 @@
 #define CHAR_COLS 80
 #define CHAR_ROWS 60
 
-// Colors
-#define RED 0xF800
-#define GREEN 0x001F
-#define YELLOW 0xFFFF
-#define CYAN 0x3FFF
-#define WHITE 0xFFFF
-#define BLUE 0x003F
-#define MAGENTA 0x1F1F
-
 // Other
 #define PI 3.14159265358979323846
 #define BUFFER_SIZE 64
@@ -44,7 +35,7 @@ int count = 0;
 void intro();
 void check_input();
 void update_hex(int fd, int left_val, int right_val);
-void write_text(int x, int y, char *string);
+void write_text(int x, int y, char * string);
 void cleanup(int signum);
 
 void set_pixel(int x, int y, short int color);
@@ -74,47 +65,45 @@ void intro()
 int parabola(int power, int angle) 
 {
 	int num_of_points = MAX_POINTS;  // Maximum number of points to sample
-	float g = 9.81;  // Acceleration due to gravity (m/s²)
+	float g = 9.81;                  // Acceleration due to gravity (m/s²)
 	float rad_angle = angle * (PI / 180.0);  // Convert angle to radians
-	float v0 = power;  // Initial velocity (power)
-
+	float v0 = power;                // Initial velocity (based on power input)
+	int i, h, k, x_pos, y_pos, ball_radius;
+	float t;
 	// Calculate the initial velocity components
 	float v0x = v0 * cos(rad_angle);
 	float v0y = v0 * sin(rad_angle);
 
 	// Calculate time increment to get `num_of_points` evenly spaced points
-	float t_step = (float)320 / (num_of_points * v0x);
-	int i;
-	int h = barrel_end_x;     // Constant horizontal starting coordinate (end of the barrel)
-	int k = barrel_end_y;    // Constant vertical starting coordinate (end of the barrel)
+	float t_step = (float)WIDTH / (num_of_points * v0x);
 
-	int ball_radius = 5; // Assuming the ball has a radius of 5 pixels (you can adjust this)
-	k -= ball_radius;    // Adjust the vertical position to start at the center of the ball (half protruding out)
+	count = 0;                   // Number of valid points
+	h = barrel_end_x;            // Horizontal starting position
+	k = barrel_end_y;            // Vertical starting position
+	ball_radius = 5;             // Radius of the ball
+
+	k -= ball_radius;                // Adjust starting position for ball center
 
 	// Iterate to calculate each point on the parabola path
 	for (i = 0; i < num_of_points; i++) {
-		float t = i * t_step;
+		t = i * t_step;
 
-		// Calculate x and y positions, starting from (h, k)
-		int x_pos = h + (int)(v0x * t);  // Horizontal position
-		int y_pos = k + (int)(v0y * t - (0.5 * g * t * t));  // Vertical position
+		// Calculate x and y positions in physics coordinates
+		x_pos = h + (int)(v0x * t);                  // Horizontal position
+		y_pos = k - (int)(v0y * t - (0.5 * g * t * t));  // Vertical position
 
-		// Adjust y for VGA display and store the point if within bounds
-		if (x_pos >= 0 && x_pos < 320 && y_pos >= 0 && y_pos < 240) {
-			x[count] = x_pos;
-			y[count] = 239 - y_pos;  // Invert y for VGA display coordinates
+		// Ensure the point is within VGA screen bounds
+		if (x_pos >= 0 && x_pos < WIDTH && y_pos >= 0 && y_pos < HEIGHT) {
+			x[count] = x_pos;            // Store x-coordinate
+			y[count] = y_pos;            // Store y-coordinate (already inverted for VGA)
 			count++;
 		} else {
-			break;  // End calculation if the point is out of bounds
-		}
-
-		// Stop early if the point goes out of screen bounds
-		if (x[count - 1] >= 319 || y[count - 1] >= 239) {
-			break;
+			break;  // Stop if the point goes out of bounds
 		}
 	}
-	return count;  // Return the number of points added to x[] and y[]
+	return count;  // Return the number of points calculated
 }
+
 // Function to launch ball
 void fly_ball()
 {
@@ -122,13 +111,89 @@ void fly_ball()
 	int i;
 	
 	for (i = 0;i < count; i++) {
-		snprintf(buffer, sizeof(buffer), "ball %d,%d %d %hx", x[i], y[i], ball_radius, CYAN);
-		write(vga_fd, buffer, sizeof(buffer));
-		usleep(300000);
-		snprintf(buffer, sizeof(buffer), "ball %d,%d %d %hx", x[i+1], y[i+1], ball_radius, 0);
-		write(vga_fd, buffer, sizeof(buffer));
+		if (x[i] < 287 && y[i] < HEIGHT - 1 && y[i] > 0) {
+			// Clear the previous ball
+			snprintf(buffer, sizeof(buffer), "ball %d,%d %d %hx", x[i], y[i], ball_radius, CYAN);
+			write(vga_fd, buffer, sizeof(buffer));
+			usleep(300000);	// Delay for smooth animation
+			// Draw new ball
+			snprintf(buffer, sizeof(buffer), "ball %d,%d %d %hx", x[i+1], y[i+1], ball_radius, 0);
+			write(vga_fd, buffer, sizeof(buffer));
+		}
+		else {
+			flag = 0;
+		}
 	}
 }
+
+/*  User Input Handling Functions  */
+
+// Function to check SW and KEY inputs
+void check_input() {
+	int key_fd, sw_fd, hex_fd, sw_state;
+	int pointer = 1;
+	char key_state[4];
+	char *ready = "Fire!";
+	power = 0;  // Initialize power and angle
+	angle = 0;
+
+	// Open device files
+	key_fd = open("/dev/KEY", O_RDONLY);
+	sw_fd = open("/dev/SW", O_RDONLY);
+	hex_fd = open("/dev/HEX", O_RDWR);
+
+	if (key_fd == -1 || sw_fd == -1 || hex_fd == -1) {
+		perror("Failed to open device files");
+		if (key_fd != -1) close(key_fd);
+		if (sw_fd != -1) close(sw_fd);
+		if (hex_fd != -1) close(hex_fd);
+		return;
+	}
+
+	write(hex_fd, "000000", 6);  // Write initial "000000" to the HEX display
+
+	while (1) {
+		// Read current switch state and key state
+		char sw_state_str[16];  // Buffer for the hex value as a string
+		if (read(sw_fd, sw_state_str, sizeof(sw_state_str) - 1) > 0) {
+			sw_state_str[15] = '\0'; // Null-terminate the string
+			sscanf(sw_state_str, "%x", &sw_state); // Convert to decimal
+		}
+		read(key_fd, key_state, sizeof(key_state));
+
+		// Update `power` or `angle` based on pointer position
+		if (pointer == 1) {
+			power = sw_state % 100;  // Limit to 2 digits
+		} else {
+			angle = sw_state % 100;  // Limit to 2 digits
+		}
+
+		// Update HEX display based on the current `power` and `angle` values
+		update_hex(hex_fd, power, angle);
+
+		// Check for button press events
+		if (key_state[0] & 0x8) {  // KEY3 press (swap)
+			pointer = (pointer == 1) ? 2 : 1;  // Toggle between power and angle
+		} else if (key_state[0] & 0x1) {  // KEY0 press (confirm)
+			// Display final values on the screen
+			char pow[5], ang[5];
+			sprintf(pow, "%02d", power);
+			sprintf(ang, "%02d", angle);
+			write_text(7, 10, pow);
+			write_text(7, 11, ang);
+			write_text(0, 12, ready);
+			break;
+		}
+
+		usleep(100000);  // Delay for debouncing
+	}
+
+	// Close device files
+	close(key_fd);
+	close(sw_fd);
+	close(hex_fd);
+}
+
 
 /*  Command Handling Functions  */
 

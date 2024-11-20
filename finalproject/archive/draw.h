@@ -228,3 +228,80 @@ void draw_wall(short int color) {
 }
 
 #endif // DRAW_H
+
+/*
+void draw_cannon(int angle) {
+	// Define dimensions of cannon components
+	int barrel_length = 40;     // Length of the cannon barrel
+	int barrel_height = 10;     // Height of the cannon barrel
+	int base_width = 40;        // Width of the triangle base
+	int base_height = 15;       // Height of the triangle base
+	int wheel_radius = 4;       // Radius of the wheel
+	int i, j, k, x, y;
+	int x_start, x_end;
+
+	// Define the position of the triangle base to dynamically align with the barrel
+	int x_base = 11, y_base = 229; // Starting point for the barrel
+
+	// Convert angle from degrees to radians
+	double radian_angle = angle * (PI / 180.0);
+
+	// Calculate the cosine and sine for the specified angle
+	double cos_angle = cos(radian_angle);
+	double sin_angle = sin(radian_angle);
+
+	// Adjust the starting position of the triangle apex to connect with the barrel
+	int base_center_x = x_base + (int)(barrel_height / 2 * sin_angle);
+	int base_center_y = y_base + (int)(barrel_height / 2 * cos_angle);
+
+	// Draw the cannon barrel as a filled rectangle at the specified angle
+	for (i = 0; i < barrel_length; i++) {
+		for (j = -barrel_height / 2; j <= barrel_height / 2; j++) {
+			// Calculate x and y positions for each pixel in the barrel rectangle
+			x = x_base + (int)(i * cos_angle) - (int)(j * sin_angle);
+			y = y_base - (int)(i * sin_angle) - (int)(j * cos_angle);
+			
+			// Ensure the pixel is within screen bounds before plotting
+			if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) {
+					set_pixel(x, y, GREEN); // Plot the barrel
+			}
+		}
+	}
+
+	// Calculate the center of the end of the barrel
+	barrel_end_x = x_base + (int)(barrel_length * cos_angle);
+	barrel_end_y = y_base - (int)(barrel_length * sin_angle);
+
+	// Draw the cannon base as an upward-pointing filled isosceles triangle, apex at base_center
+	for (j = 0; j < base_height; j++) {
+		// Calculate the horizontal span for the current row of the triangle, expanding downwards
+		x_start = base_center_x - ((base_width / 2) * j) / base_height;
+		x_end = base_center_x + ((base_width / 2) * j) / base_height;
+
+		// Draw a horizontal line for the current row of the triangle
+		for (k = x_start; k <= x_end; k++) {
+			// Ensure the pixel is within screen bounds before plotting
+			if (k >= 0 && k < WIDTH && (base_center_y + j) >= 0 && (base_center_y + j) < HEIGHT) {
+					set_pixel(k, base_center_y + j, MAGENTA); // Plot the base
+			}
+		}
+	}
+
+	// Draw the half-protruding ball at the end of the barrel
+	ball_radius = barrel_height / 2;  // Radius of the ball, matching the barrel height
+	for (i = -ball_radius; i <= ball_radius; i++) {
+		for (j = -ball_radius; j <= ball_radius; j++) {
+			if (i * i + j * j <= ball_radius * ball_radius) { // Check if within circle
+					x = barrel_end_x + i;
+					y = barrel_end_y + j;
+					
+					// Only draw the top half of the ball to make it appear half-protruding
+					if (y < barrel_end_y && x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) {
+						set_pixel(x, y, RED); // Plot the ball
+					}
+			}
+		}
+	}
+}
+
+*/

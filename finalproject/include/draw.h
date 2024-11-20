@@ -3,7 +3,6 @@
 
 #include <stddef.h>
 #include "game.h"
-#include "draw.h"
 #include <time.h>
 // Screen specs
 #define WIDTH 320   // Screen width
@@ -13,17 +12,19 @@
 
 // Colors
 #define RED 0xF800
-#define GREEN 0x001F
+#define GREEN 0x003F
 #define YELLOW 0xFFFF
 #define CYAN 0x3FFF
 #define WHITE 0xFFFF
-#define BLUE 0x003F
+#define BLUE 0x001F
 #define MAGENTA 0x1F1F
 
 // Other
 #define PI 3.14159265358979323846
 #define BUFFER_SIZE 64
 #define WALL_HEIGHT 239
+#define CANNON_WIDTH 50
+#define CANNON_HEIGHT 50
 
 #define MAX_BRICKS (HEIGHT / 20) + 1  // Maximum number of bricks
 
@@ -72,7 +73,7 @@ void drawScreen() {
    draw_wall(RED);
 	draw_cannon(user_angle);
 }
-// Function to draw the cannon
+
 void draw_cannon(int angle) {
 	// Define dimensions of cannon components
 	int barrel_length = 40;     // Length of the cannon barrel
