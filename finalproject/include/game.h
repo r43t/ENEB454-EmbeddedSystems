@@ -20,14 +20,13 @@
 #define BUFFER_SIZE 64
 #define WALL_HEIGHT 239
 #define MAX_POINTS 1000
+#define SCALE_FACTOR 0.1
 
 // Global Variables
 int vga_fd;       						// pointer for vga device file
 volatile sig_atomic_t stop = 0;
-int power = 0, angle = 0;				// cannon ball components
-char *param1 = "Set Power:";
-char *param2 = "Set Angle:";
-int flag = 0;
+int power, angle;							// cannon ball components
+int flag;
 int x[MAX_POINTS], y[MAX_POINTS];	// parabola path coordinates
 int count = 0;
 
@@ -40,8 +39,8 @@ void cleanup(int signum);
 
 void set_pixel(int x, int y, short int color);
 void set_ball(int x, int y, int diameter, short int color);
-int parabola(int power, int angle);
-void check_result(int x, int y);
+void parabola(int power, int angle);
+void check_result(int y);
 void fly_ball();
 
 /*   Game Mode Functions   */
@@ -57,51 +56,65 @@ void intro()
       }
    }
    write_text(char_x, char_y, msg);	// Welcome message
-	usleep(4000000); 						// 4 second delay
+	usleep(3000000); 						// 4 second delay
 	write(vga_fd, "erase\n", 6);		// erase text
 	write(vga_fd, "clear\n", 6);		// clear screen
 }
-// Function to draw a parabola based on power and angle
-int parabola(int power, int angle) 
+// Function to draw a parabola using power and angle
+void parabola(int power, int angle) 
 {
-	int num_of_points = MAX_POINTS;  // Maximum number of points to sample
-	float g = 9.81;                  // Acceleration due to gravity (m/s²)
+	int i;  // Number of valid points
+	const float g = 9.81 * 0.005;  // Scaled gravity for VGA screen
+	const float x_scale = 1.0;     // Horizontal scaling factor
+	const float y_scale = 1.0;     // Vertical scaling factor
+	const float time_step = 0.01;  // Smaller fixed time increment
+
 	float rad_angle = angle * (PI / 180.0);  // Convert angle to radians
-	float v0 = power;                // Initial velocity (based on power input)
-	int i, h, k, x_pos, y_pos, ball_radius;
-	float t;
-	// Calculate the initial velocity components
+
+	// Scale power to velocity range
+	float v0 = (float)power * 4.0;  // Adjust scaling factor as needed
+
+	// Initial velocity components
 	float v0x = v0 * cos(rad_angle);
 	float v0y = v0 * sin(rad_angle);
 
-	// Calculate time increment to get `num_of_points` evenly spaced points
-	float t_step = (float)WIDTH / (num_of_points * v0x);
+	// Total flight time calculation
+	float total_time = (2 * v0y) / g;
 
-	count = 0;                   // Number of valid points
-	h = barrel_end_x;            // Horizontal starting position
-	k = barrel_end_y;            // Vertical starting position
-	ball_radius = 5;             // Radius of the ball
+	// Start time and position
+	float t = 0.0;
+	float x_pos = h;
+	float y_pos = k;
 
-	k -= ball_radius;                // Adjust starting position for ball center
+	// Reset global count
+	count = 0;
 
-	// Iterate to calculate each point on the parabola path
-	for (i = 0; i < num_of_points; i++) {
-		t = i * t_step;
+	while (t <= total_time) {
+		// Calculate x and y positions
+		x_pos = h + (v0x * t * x_scale);
+		y_pos = k - ((v0y * t - (0.5 * g * t * t)) * y_scale);  // Invert y-coordinates
 
-		// Calculate x and y positions in physics coordinates
-		x_pos = h + (int)(v0x * t);                  // Horizontal position
-		y_pos = k - (int)(v0y * t - (0.5 * g * t * t));  // Vertical position
-
-		// Ensure the point is within VGA screen bounds
-		if (x_pos >= 0 && x_pos < WIDTH && y_pos >= 0 && y_pos < HEIGHT) {
-			x[count] = x_pos;            // Store x-coordinate
-			y[count] = y_pos;            // Store y-coordinate (already inverted for VGA)
+		// Store the point if within bounds
+		if (x_pos >= 0 && x_pos < WIDTH-33 && y_pos >= 0 && y_pos < HEIGHT) {
+			x[count] = (int)x_pos;  // Store x-coordinate
+			y[count] = (int)y_pos;  // Store y-coordinate
 			count++;
-		} else {
-			break;  // Stop if the point goes out of bounds
+		}
+
+		// Increment time by a fixed step
+		t += time_step;
+
+		// Stop if all points are out of bounds
+		if (x_pos >= WIDTH || y_pos >= HEIGHT) {
+			break;
 		}
 	}
-	return count;  // Return the number of points calculated
+
+	// Debug: Output number of valid points and trajectory details
+	// printf("Generated %d points for the parabola.\n", count);
+	// for (i = 0; i < count; i++) {
+	// 	printf("Point %d: x = %d, y = %d\n", i, x[i], y[i]);
+	// }
 }
 
 // Function to launch ball
@@ -109,21 +122,24 @@ void fly_ball()
 {
 	char buffer[BUFFER_SIZE];
 	int i;
-	
-	for (i = 0;i < count; i++) {
-		if (x[i] < 287 && y[i] < HEIGHT - 1 && y[i] > 0) {
+
+	for (i = 0; i < count - 1; i++) {  // Stop at count-1 to avoid out-of-bounds
+		// Check if the current and next positions are within bounds
+		if ((x[i] >= 0 && x[i] < WIDTH) && (y[i] >= 0 && y[i] < HEIGHT) && (x[i+1] >= 0 && x[i+1] < WIDTH) && (y[i+1] >= 0 && y[i+1] < HEIGHT)) {
+			// Draw the new ball
+			snprintf(buffer, sizeof(buffer), "ball %d,%d %d %hx", x[i+1], y[i+1], ball_radius, 0);
+			write(vga_fd, buffer, strlen(buffer));
+			usleep(10000);				// Delay for smooth animation
 			// Clear the previous ball
 			snprintf(buffer, sizeof(buffer), "ball %d,%d %d %hx", x[i], y[i], ball_radius, CYAN);
-			write(vga_fd, buffer, sizeof(buffer));
-			usleep(300000);	// Delay for smooth animation
-			// Draw new ball
-			snprintf(buffer, sizeof(buffer), "ball %d,%d %d %hx", x[i+1], y[i+1], ball_radius, 0);
-			write(vga_fd, buffer, sizeof(buffer));
-		}
-		else {
-			flag = 0;
+			write(vga_fd, buffer, strlen(buffer));
+		} else {
+			// Log out-of-bounds for debugging
+			printf("Out of bounds: x = %d, y = %d\n", x[i+1], y[i+1]);
 		}
 	}
+
+	flag = 0;
 }
 
 /*  User Input Handling Functions  */
@@ -182,6 +198,7 @@ void check_input() {
 			write_text(7, 10, pow);
 			write_text(7, 11, ang);
 			write_text(0, 12, ready);
+			user_angle = angle;
 			break;
 		}
 

@@ -18,17 +18,20 @@
 #define WALL_HEIGHT 239
 // Function Prototypes
 void cleanup(int signum);
+
 // Global Variables
 int vga_fd;       						// pointer for vga device file
-// int power, angle;
-// int count;
+int current_score;
+int num_attempts = 5;
 
 // Main Function
 int main (void) 
 {
-   int i;
+   int i, coord2;
+	char current[4];
 	signal(SIGINT, cleanup); // Handle Ctrl+C to stop animation
-	
+	current_score = 0;
+
 	// Open device file for writing commands
    vga_fd = open("/dev/video", O_WRONLY);
    if (vga_fd == -1) {
@@ -40,44 +43,52 @@ int main (void)
 
 	intro();						// Welcome Screen
 	drawScreen();				// Initial Screen
-	check_input();
-	draw_cannon(user_angle);
-	parabola(power, angle);
-	
-	// while(!stop) {
-	// 	check_input();
-	// 	draw_cannon(user_angle);
-	// 	count = calc_parabola(power, angle);
-	// 	// while (!flag) {
-	// 	// 	fly_ball();
-	// 	// }
-	// 	flag = 0;
-	// 	// check_result();
-	// 	points++;
-	// }
-	// cleanup(0);
+
+	write_text(0, 5, "current: ");
+
+	while (!stop) {
+		check_input();
+		erase_cannon();
+		draw_cannon(user_angle);
+		parabola(power, angle);
+		num_attempts--;
+		flag = 1;
+		while(flag != 0) {
+			fly_ball();
+		}
+		coord2 = y[count-1];
+		check_result(coord2);
+	}
+	cleanup(0);
 
 	return 0;
 }
 
-void check_result(int x, int y) {
-	int i;
+void check_result(int ball_y_pixel) {
+	int brick_index;
+	char current[4];  // Buffer for displaying the score (adjust size if needed)
 
-	// Loop through all the bricks to check for a hit
-	for (i = 0; i < brick_count; i++) {
-		// Tolerance check for the brick's bounds (centered at bricks[i].x, bricks[i].y)
-		if (x >= bricks[i].x - 15 && x < bricks[i].x + 15 &&  // Check if within brick's x bounds
-			y >= bricks[i].y - 10 && y < bricks[i].y + 10) {  // Check if within brick's y bounds
+	// Map the pixel y-coordinate to the corresponding brick index
+	if (ball_y_pixel >= 0 && ball_y_pixel < 240) {
+		brick_index = ball_y_pixel / 20;  // Each brick spans 20 pixels in height
 
-			// If the coordinates match, increment the score by the brick's value
-			current_score += bricks[i].value;
-			printf("Hit Brick at (%d, %d) with value %d. New Score: %d\n", bricks[i].x, bricks[i].y, bricks[i].value, current_score);
-			
-			// Optionally, you can mark the brick as "hit" or remove it, or update it here
-			// For example, you can set bricks[i].value to 0 to "destroy" the brick
-			bricks[i].value = 0;  // This will remove the brick after being hit
-			
-			break;  // Exit the loop after the first match, assuming only one brick can be hit at a time
-		}
+		// Increment the score by the brick's value
+		current_score += bricks[brick_index].value;
+
+		// Debug output
+		// printf("Hit Brick #%d (Character Buffer Y: %d) with value %d. New Score: %d\n", brick_index + 1, bricks[brick_index].y, bricks[brick_index].value, current_score);
+
+		// Update the display with the new score
+		sprintf(current, "%d", current_score);  // Convert score to string
+		write_text(9, 5, current);  // Display score at position (9,5) on screen
+	} else {
+		// Out of bounds (no brick hit)
+		printf("No brick hit. Ball Y: %d\n", ball_y_pixel);
+	}
+	if (current_score == target_score) {
+		printf("Congratulations. YOU WIN!\n");
+	} 
+	if (num_attempts == 0) {
+		printf("Sorry. You Lose.\n");
 	}
 }

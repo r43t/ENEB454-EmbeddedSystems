@@ -25,7 +25,7 @@ void drawScreen() {
    draw_wall(RED);
 	draw_cannon(user_angle);
 }
-// Function to draw the cannon
+
 void draw_cannon(int angle) {
 	// Define dimensions of cannon components
 	int barrel_length = 40;     // Length of the cannon barrel

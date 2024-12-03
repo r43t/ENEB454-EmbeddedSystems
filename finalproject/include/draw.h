@@ -2,8 +2,10 @@
 #define DRAW_H
 
 #include <stddef.h>
-#include "game.h"
 #include <time.h>
+#include "game.h"
+#include "image.h"
+
 // Screen specs
 #define WIDTH 320   // Screen width
 #define HEIGHT 240  // Screen height
@@ -40,14 +42,14 @@ int brick_count = 0;  // Number of bricks added to the array
 
 // Global Variables
 int user_angle = 45;						// default cannon angle
-int target_score; 						
-int current_score;
-int barrel_end_x, barrel_end_y;
-int ball_radius;
+int target_score;
+int ball_radius = 6;
+int h, k;                   // Starting point of the ball
 
 /*   Function Prototypes   */
 void drawScreen();
 void draw_cannon(int angle);
+void erase_cannon();
 void draw_wall(short int color);
 void draw_mountains(short int color);
 void draw_clouds(short int color);
@@ -68,12 +70,11 @@ void drawScreen() {
 	}
 	write_text(0,10, pow); 
 	write_text(0,11, ang);
-   draw_clouds(BLUE);
-	draw_mountains(0x0001);
    draw_wall(RED);
 	draw_cannon(user_angle);
 }
 
+// Function to draw cannon
 void draw_cannon(int angle) {
 	// Define dimensions of cannon components
 	int barrel_length = 40;     // Length of the cannon barrel
@@ -81,7 +82,8 @@ void draw_cannon(int angle) {
 	int base_width = 40;        // Width of the triangle base
 	int base_height = 15;       // Height of the triangle base
 	int wheel_radius = 4;       // Radius of the wheel
-	int i, j, k, x, y;
+	int ball_radius = 6;        // Radius of the ball
+	int i, j, x, y, u;
 	int x_start, x_end;
 
 	// Define the position of the triangle base to dynamically align with the barrel
@@ -111,10 +113,16 @@ void draw_cannon(int angle) {
 			}
 		}
 	}
-
 	// Calculate the center of the end of the barrel
-	barrel_end_x = x_base + (int)(barrel_length * cos_angle);
-	barrel_end_y = y_base - (int)(barrel_length * sin_angle);
+	int barrel_end_x = x_base + (int)(barrel_length * cos_angle);
+	int barrel_end_y = y_base - (int)(barrel_length * sin_angle); // Consistent y-axis
+
+	// Calculate the starting point for the ball 10 pixels away from the barrel mouth
+	int launch_offset = 10 + ball_radius; // Total offset from the barrel mouth
+
+	// Corrected calculation for (h, k) using barrel_end coordinates
+	h = barrel_end_x + (int)(launch_offset * cos_angle);
+	k = barrel_end_y - (int)(launch_offset * sin_angle);
 
 	// Draw the cannon base as an upward-pointing filled isosceles triangle, apex at base_center
 	for (j = 0; j < base_height; j++) {
@@ -123,30 +131,24 @@ void draw_cannon(int angle) {
 		x_end = base_center_x + ((base_width / 2) * j) / base_height;
 
 		// Draw a horizontal line for the current row of the triangle
-		for (k = x_start; k <= x_end; k++) {
+		for (u = x_start; u <= x_end; u++) {
 			// Ensure the pixel is within screen bounds before plotting
-			if (k >= 0 && k < WIDTH && (base_center_y + j) >= 0 && (base_center_y + j) < HEIGHT) {
-					set_pixel(k, base_center_y + j, MAGENTA); // Plot the base
-			}
-		}
-	}
-
-	// Draw the half-protruding ball at the end of the barrel
-	ball_radius = barrel_height / 2;  // Radius of the ball, matching the barrel height
-	for (i = -ball_radius; i <= ball_radius; i++) {
-		for (j = -ball_radius; j <= ball_radius; j++) {
-			if (i * i + j * j <= ball_radius * ball_radius) { // Check if within circle
-					x = barrel_end_x + i;
-					y = barrel_end_y + j;
-					
-					// Only draw the top half of the ball to make it appear half-protruding
-					if (y < barrel_end_y && x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) {
-						set_pixel(x, y, RED); // Plot the ball
-					}
+			if (u >= 0 && u < WIDTH && (base_center_y + j) >= 0 && (base_center_y + j) < HEIGHT) {
+					set_pixel(u, base_center_y + j, MAGENTA); // Plot the base
 			}
 		}
 	}
 }
+void erase_cannon() 
+{
+	int i, j;
+	for (i = 0; i <= 50; i++) {
+		for (j = 180; j < 240; j++) {
+			set_pixel(i, j, CYAN);
+		}
+	}
+}
+
 // Function to draw clouds
 void draw_clouds(short int color) {
 	int diameter = 20; // Diameter of each circle for the cloud
@@ -193,7 +195,6 @@ void draw_mountains(short int color) {
 					}
 			}
 		}
-
 		// Draw the right side of the mountain
 		for (x = peak_x + mountain_width; x < peak_x + 2 * mountain_width; x++) {
 			y = peak_y + (x - peak_x - mountain_width) * (mountain_heights[i]) / mountain_width;
@@ -247,8 +248,10 @@ void draw_wall(short int color) {
 		sprintf(string, "%d", value);  // Convert integer to string
 		write_text(75, j, string);
 	}
+	write_text(0,7, "target: ");
+	target_score = rand() % 50;
 	sprintf(target, "%d", target_score);  // Convert integer to string
-	write_text(0, 20, target);
+	write_text(8, 7, target);
 }
 
 #endif // DRAW_H
