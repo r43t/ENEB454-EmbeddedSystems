@@ -23,6 +23,7 @@ void cleanup(int signum);
 int vga_fd;       						// pointer for vga device file
 int current_score;
 int num_attempts = 5;
+int endof = 0;
 
 // Main Function
 int main (void) 
@@ -58,7 +59,11 @@ int main (void)
 		}
 		coord2 = y[count-1];
 		check_result(coord2);
+		if (endof == 1) {
+			break;
+		}
 	}
+	usleep(10000000);
 	cleanup(0);
 
 	return 0;
@@ -66,7 +71,7 @@ int main (void)
 
 void check_result(int ball_y_pixel) {
 	int brick_index;
-	char current[4];  // Buffer for displaying the score (adjust size if needed)
+	char choice, current[4]; 
 
 	// Map the pixel y-coordinate to the corresponding brick index
 	if (ball_y_pixel >= 0 && ball_y_pixel < 240) {
@@ -74,9 +79,6 @@ void check_result(int ball_y_pixel) {
 
 		// Increment the score by the brick's value
 		current_score += bricks[brick_index].value;
-
-		// Debug output
-		// printf("Hit Brick #%d (Character Buffer Y: %d) with value %d. New Score: %d\n", brick_index + 1, bricks[brick_index].y, bricks[brick_index].value, current_score);
 
 		// Update the display with the new score
 		sprintf(current, "%d", current_score);  // Convert score to string
@@ -87,8 +89,11 @@ void check_result(int ball_y_pixel) {
 	}
 	if (current_score == target_score) {
 		printf("Congratulations. YOU WIN!\n");
-	} 
-	if (num_attempts == 0) {
+		write_text(28, 30, "YOU_WIN");
+		endof = 1;
+	} else if (num_attempts == 0 || current_score > target_score) {
 		printf("Sorry. You Lose.\n");
+		write_text(28, 30, "SORRY_YOU_LOSE");
+		endof = 1;
 	}
 }

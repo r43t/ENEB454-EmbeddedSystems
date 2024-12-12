@@ -9,6 +9,7 @@
 #include <linux/slab.h>
 #include <linux/interrupt.h>
 
+#include <stdbool.h>
 #include "address_map_arm.h"
 
 #define SUCCESS 0

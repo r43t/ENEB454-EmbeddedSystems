@@ -109,12 +109,6 @@ void parabola(int power, int angle)
 			break;
 		}
 	}
-
-	// Debug: Output number of valid points and trajectory details
-	// printf("Generated %d points for the parabola.\n", count);
-	// for (i = 0; i < count; i++) {
-	// 	printf("Point %d: x = %d, y = %d\n", i, x[i], y[i]);
-	// }
 }
 
 // Function to launch ball
